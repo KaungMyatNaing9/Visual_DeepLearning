@@ -1,0 +1,2714 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Neurons to GPT — a 3D visual course</title>
+<style>
+:root {
+  --bg: #04060c; --panel: rgba(12, 16, 28, 0.86); --panel2: rgba(22, 28, 46, 0.9);
+  --border: rgba(130, 150, 210, 0.18); --text: #e2e8f6; --dim: #8b96b0; --faint: #5b6680;
+  --pos: #ff8a2a; --neg: #2f8cff; --zero: #3a3f4a; --grad: #ff33e6; --fwd: #fff0c8;
+  --h1: #3ad7ff; --h2: #a6ff4d; --q: #ffe066; --k: #66ffd1; --v: #b794ff; --accent: #7cf0ff;
+  --mask: #2a0710; --top: 52px; --bottom: 58px; --left: 250px; --right: 340px;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--text);
+  font: 13px/1.45 "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+#c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
+#labels { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+.lbl { position: absolute; left: 0; top: 0; white-space: nowrap; color: var(--dim); font-size: 11px;
+  text-shadow: 0 0 4px #000, 0 0 8px #000; will-change: transform; pointer-events: none; }
+.lbl.title { color: var(--text); font-size: 12px; font-weight: 600; letter-spacing: .02em; }
+.lbl.sub { font-size: 10px; color: var(--faint); }
+.lbl.tag { font-size: 10px; padding: 1px 6px; border-radius: 8px; background: rgba(255,255,255,.06); border: 1px solid var(--border); }
+.lbl.tag.fixed { color: #ffd27a; border-color: rgba(255,210,122,.35); }
+.lbl.tag.removed { color: #ff6b81; border-color: rgba(255,90,110,.5); background: rgba(80,0,20,.5); font-weight: 600; }
+.lbl.big { font-size: 15px; color: var(--text); font-weight: 600; }
+.chip { pointer-events: auto; cursor: default; font: 600 13px/1 ui-monospace, "SF Mono", Menlo, monospace;
+  color: #fff; padding: 5px 7px; min-width: 22px; text-align: center; border-radius: 6px;
+  background: rgba(40, 52, 90, .85); border: 1px solid rgba(140, 170, 255, .45); text-shadow: none;
+  box-shadow: 0 0 12px rgba(80,140,255,.25); transition: background .2s, box-shadow .2s, opacity .3s; }
+.chip.small { font-size: 10px; padding: 2px 4px; min-width: 14px; }
+.chip.hot { background: rgba(255, 138, 42, .9); border-color: #ffd0a0; box-shadow: 0 0 18px rgba(255,138,42,.8); color: #160800; }
+.chip.query { background: rgba(58, 215, 255, .85); border-color: #c9f6ff; color: #02141b; box-shadow: 0 0 18px rgba(58,215,255,.7); }
+.chip.dimmed { opacity: .35; }
+.chip.ok { background: rgba(60, 200, 120, .85); border-color: #b5ffd2; color: #021b0c; }
+.chip.bad { background: rgba(230, 60, 80, .85); border-color: #ffb5c0; }
+.card { pointer-events: auto; cursor: pointer; padding: 5px 8px; border-radius: 8px; min-width: 96px; text-align: center;
+  background: rgba(16, 22, 40, .88); border: 1px solid var(--border); color: var(--text); font-size: 11px; line-height: 1.35;
+  text-shadow: none; transition: border-color .2s, box-shadow .2s, transform .2s; }
+.card b { font-family: ui-monospace, Menlo, monospace; }
+.card.active { border-color: var(--fwd); box-shadow: 0 0 22px rgba(255, 230, 170, .55); transform: scale(1.06); }
+.card .good { color: #7dffb0; } .card .badv { color: #ff8a9a; }
+/* top bar */
+#top { position: fixed; top: 0; left: 0; right: 0; height: var(--top); display: flex; align-items: center; gap: 18px;
+  padding: 0 16px; background: linear-gradient(180deg, rgba(6,9,18,.95), rgba(6,9,18,.7)); border-bottom: 1px solid var(--border); z-index: 5; }
+.brand { font-weight: 700; letter-spacing: .02em; white-space: nowrap; }
+.brand span { color: var(--dim); font-weight: 400; }
+#tabs { display: flex; gap: 6px; flex: 1; justify-content: center; }
+#tabs button { background: transparent; color: var(--dim); border: 1px solid transparent; border-radius: 8px; padding: 7px 14px;
+  font: inherit; font-weight: 600; cursor: pointer; transition: all .2s; white-space: nowrap; }
+#tabs button:hover { color: var(--text); border-color: var(--border); }
+#tabs button.on { color: #04131a; background: var(--accent); box-shadow: 0 0 20px rgba(124,240,255,.4); }
+#tabs button .n { opacity: .6; margin-right: 4px; }
+.iconbtn { background: transparent; border: 1px solid var(--border); color: var(--dim); border-radius: 6px; padding: 4px 8px; cursor: pointer; font: inherit; }
+/* side panels */
+aside { position: fixed; top: calc(var(--top) + 10px); bottom: calc(var(--bottom) + 10px); background: var(--panel); border: 1px solid var(--border);
+  border-radius: 12px; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); overflow-y: auto; z-index: 4; transition: transform .3s; }
+#left { left: 10px; width: var(--left); padding: 12px 14px; }
+#right { right: 10px; width: var(--right); padding: 14px 16px; }
+aside.hidden#left { transform: translateX(calc(-100% - 20px)); }
+aside.hidden#right { transform: translateX(calc(100% + 20px)); }
+.ptitle { font-size: 10px; text-transform: uppercase; letter-spacing: .12em; color: var(--faint); margin: 2px 0 8px; }
+.ctl { display: none; } .ctl.on { display: block; }
+.row { margin: 10px 0; }
+.row label { display: flex; justify-content: space-between; color: var(--dim); font-size: 12px; margin-bottom: 4px; }
+.row label output, .row label .val { color: var(--text); font-family: ui-monospace, Menlo, monospace; }
+input[type=range] { width: 100%; accent-color: var(--accent); }
+select, input[type=text] { width: 100%; background: #0c1222; color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; font: inherit; }
+input[type=text] { font-family: ui-monospace, Menlo, monospace; }
+.btn { background: #16203a; color: var(--text); border: 1px solid var(--border); border-radius: 7px; padding: 7px 12px; cursor: pointer; font: inherit; font-weight: 600; transition: all .15s; }
+.btn:hover { border-color: var(--accent); }
+.btn.primary { background: var(--accent); color: #04131a; border-color: var(--accent); }
+.btn.on { background: #3b1036; border-color: var(--grad); color: #ffd0f6; }
+.btnrow { display: flex; gap: 6px; flex-wrap: wrap; }
+.check { display: flex; align-items: center; gap: 8px; color: var(--dim); cursor: pointer; margin: 8px 0; font-size: 12px; }
+.check input { accent-color: var(--accent); }
+.note { color: var(--faint); font-size: 11px; margin-top: 6px; }
+.stat { font-family: ui-monospace, Menlo, monospace; font-size: 12px; color: var(--text); }
+.hr { height: 1px; background: var(--border); margin: 12px 0; }
+/* explanation */
+#phase-badge { display: inline-block; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; padding: 3px 8px; border-radius: 10px;
+  background: rgba(124,240,255,.12); color: var(--accent); border: 1px solid rgba(124,240,255,.3); transition: all .3s; }
+#phase-badge.grad { background: rgba(255,51,230,.12); color: #ff8af0; border-color: rgba(255,51,230,.4); }
+#phase-badge.fwd { background: rgba(255,240,200,.1); color: var(--fwd); border-color: rgba(255,240,200,.35); }
+#ex-title { margin: 8px 0 6px; font-size: 17px; }
+#ex-text { color: #c8d0e2; font-size: 13px; line-height: 1.6; min-height: 120px; }
+#ex-text b { color: #fff; } #ex-text .pos { color: var(--pos); } #ex-text .neg { color: var(--neg); } #ex-text .grad { color: #ff7af0; }
+#ex-text .mono, .mono { font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
+#ex-text .h1 { color: var(--h1); } #ex-text .h2 { color: var(--h2); }
+#ex-text .q { color: var(--q); } #ex-text .k { color: var(--k); } #ex-text .v { color: var(--v); }
+#ex-text .fade-in { animation: fadein .25s ease; }
+@keyframes fadein { from { transform: translateY(5px); color: #fff; } to { transform: none; } }
+.wid { display: none; } .wid.on { display: block; }
+canvas.chart { width: 100%; height: 120px; display: block; background: rgba(0,0,0,.25); border: 1px solid var(--border); border-radius: 8px; }
+.wtitle { font-size: 11px; color: var(--dim); margin: 12px 0 5px; display: flex; justify-content: space-between; }
+.gentext { font: 13px/1.5 ui-monospace, Menlo, monospace; white-space: pre-wrap; background: rgba(0,0,0,.3); border: 1px solid var(--border);
+  border-radius: 8px; padding: 8px; max-height: 190px; overflow-y: auto; color: #9aa6c0; word-break: break-all; }
+.gentext .ctx { color: #fff; background: rgba(58,215,255,.14); border-bottom: 1px solid var(--h1); }
+.gentext .new { color: #04131a; background: var(--pos); border-radius: 2px; }
+.progress { height: 8px; border-radius: 5px; background: rgba(255,255,255,.08); overflow: hidden; border: 1px solid var(--border); }
+.progress > div { height: 100%; width: 0; background: linear-gradient(90deg, var(--accent), var(--h2)); transition: width .2s; }
+.result { font: 14px/1.6 ui-monospace, Menlo, monospace; }
+/* bottom bar */
+#bottom { position: fixed; left: 0; right: 0; bottom: 0; height: var(--bottom); display: flex; align-items: center; gap: 10px; padding: 0 14px;
+  background: linear-gradient(0deg, rgba(6,9,18,.96), rgba(6,9,18,.75)); border-top: 1px solid var(--border); z-index: 5; }
+#bottom .btn { min-width: 44px; }
+#play { min-width: 92px !important; }
+.speed { display: flex; align-items: center; gap: 8px; color: var(--dim); }
+.speed input { width: 130px; }
+#status { margin-left: auto; color: var(--dim); font-family: ui-monospace, Menlo, monospace; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.keys { color: var(--faint); font-size: 11px; white-space: nowrap; }
+kbd { font: 10px ui-monospace, Menlo, monospace; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; color: var(--dim); }
+/* legend */
+#legend { position: fixed; left: calc(var(--left) + 22px); bottom: calc(var(--bottom) + 10px); background: var(--panel); border: 1px solid var(--border);
+  border-radius: 10px; padding: 7px 10px; font-size: 11px; color: var(--dim); display: grid; grid-template-columns: auto auto; gap: 3px 12px; z-index: 3; transition: left .3s; }
+body.noleft #legend { left: 10px; }
+#legend .it { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.bar { width: 16px; height: 3px; border-radius: 2px; display: inline-block; }
+/* tooltip */
+#tooltip { position: fixed; pointer-events: none; z-index: 20; max-width: 320px; padding: 8px 10px; border-radius: 8px; font-size: 12px; line-height: 1.5;
+  background: rgba(8, 12, 22, .96); border: 1px solid rgba(124,240,255,.35); box-shadow: 0 8px 30px rgba(0,0,0,.5); display: none; }
+#tooltip b { color: #fff; } #tooltip .mono { color: var(--accent); }
+#tooltip .k { color: var(--dim); }
+#loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 10px; background: var(--bg); z-index: 50; color: var(--dim); }
+#loading.gone { opacity: 0; pointer-events: none; transition: opacity .6s; }
+#err { color: #ff8a9a; max-width: 520px; text-align: center; }
+.toggle-panels { display: none; }
+@media (max-width: 1250px) { :root { --left: 220px; --right: 300px; } #tabs button { padding: 6px 9px; } .keys { display: none; } }
+@media (max-width: 1000px) { .brand span { display: none; } #tabs button .t { display: none; } .toggle-panels { display: inline-block; } }
+@media (max-width: 700px) { :root { --left: min(260px, calc(100vw - 20px)); --right: min(320px, calc(100vw - 20px)); } .speed input { width: 60px; } #legend, #status, .speed > span { display: none; } #bottom { gap: 6px; padding: 0 8px; } #bottom .btn { padding: 6px 8px; min-width: 0; } #play { min-width: 70px !important; } }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<canvas id="c" tabindex="0"></canvas>
+<div id="labels"></div>
+
+<header id="top">
+  <button class="iconbtn toggle-panels" id="tgl-left" title="Toggle controls">☰</button>
+  <div class="brand">Neurons → GPT <span>· a visual, from-scratch course</span></div>
+  <nav id="tabs">
+    <button data-s="0"><span class="n">1</span><span class="t">Neural Networks</span></button>
+    <button data-s="1"><span class="n">2</span><span class="t">Deep Learning</span></button>
+    <button data-s="2"><span class="n">3</span><span class="t">Transformer</span></button>
+    <button data-s="3"><span class="n">4</span><span class="t">Decoder-only (GPT)</span></button>
+  </nav>
+  <button class="iconbtn toggle-panels" id="tgl-right" title="Toggle explanation">ⓘ</button>
+</header>
+
+<aside id="left">
+  <div class="ptitle">Controls</div>
+  <!-- Scene 1 -->
+  <div class="ctl" id="ctl-0">
+    <div class="row"><label>Learning rate <output id="s1-lr-v">1.00</output></label><input type="range" id="s1-lr" min="-2" max="0.7" step="0.01" value="0"></div>
+    <div class="row"><label>Hidden neurons <output id="s1-h-v">4</output></label><input type="range" id="s1-h" min="2" max="8" step="1" value="4"></div>
+    <div class="row"><label>Activation</label><select id="s1-act"><option value="tanh">tanh</option><option value="sigmoid">sigmoid</option><option value="relu">ReLU</option></select></div>
+    <div class="note">Changing hidden size or activation rebuilds the network with fresh random weights.</div>
+    <div class="hr"></div>
+    <div class="row stat" id="s1-stat"></div>
+    <div class="note">Tip: click an XOR card to show that example's activations. Click a neuron to highlight its connections. Press <b>⏩ Turbo</b> to train fast.</div>
+  </div>
+  <!-- Scene 2 -->
+  <div class="ctl" id="ctl-1">
+    <div class="row"><label>Dataset</label><select id="s2-data"><option value="spirals">two spirals</option><option value="circles">circles</option><option value="moons">moons</option></select></div>
+    <div class="row"><label>Activation</label><select id="s2-act"><option value="relu">ReLU</option><option value="tanh">tanh</option><option value="sigmoid">sigmoid</option></select></div>
+    <div class="row"><label>Hidden layers (8 neurons each) <output id="s2-depth-v">3</output></label><input type="range" id="s2-depth" min="1" max="6" step="1" value="3"></div>
+    <div class="row"><label>Optimizer</label><select id="s2-opt"><option value="adam">Adam</option><option value="sgd">plain SGD</option></select></div>
+    <div class="row"><label>Learning rate <output id="s2-lr-v">0.020</output></label><input type="range" id="s2-lr" min="-3" max="0.5" step="0.01" value="-1.7"></div>
+    <label class="check"><input type="checkbox" id="s2-grad" checked> Show gradient magnitude per layer</label>
+    <label class="check"><input type="checkbox" id="s2-layers"> Layer-by-layer view</label>
+    <div class="hr"></div>
+    <div class="row stat" id="s2-stat"></div>
+    <div class="note">Try: <b>sigmoid</b> + <b>6 layers</b> + <b>plain SGD</b>, then compare with <b>ReLU</b>. Watch the gradient bars. Click a data point to send it through the network.</div>
+  </div>
+  <!-- Scene 3 -->
+  <div class="ctl" id="ctl-2">
+    <div class="row"><label>Training (runs once, on page load)</label><div class="progress"><div id="s3-prog"></div></div><div class="note" id="s3-train"></div></div>
+    <div class="row"><label>Your input: 4 digits</label><input type="text" id="s3-input" value="1 2 3 4" maxlength="12"></div>
+    <div class="btnrow"><button class="btn primary" id="s3-run">Run</button><button class="btn" id="s3-rand">Random</button><button class="btn" id="s3-over">Overview</button></div>
+    <label class="check"><input type="checkbox" id="s3-follow" checked> Camera follows each stage</label>
+    <div class="hr"></div>
+    <div class="result" id="s3-result"></div>
+    <div class="note">Step (→) walks through one stage at a time. Hover any sphere, cell or token for its exact value.</div>
+  </div>
+  <!-- Scene 4 -->
+  <div class="ctl" id="ctl-3">
+    <div class="btnrow"><button class="btn primary" id="s4-train">▶ Train</button><button class="btn" id="s4-reinit">New random model</button></div>
+    <div class="row stat" id="s4-stat"></div>
+    <div class="row"><label>Temperature <output id="s4-temp-v">0.80</output></label><input type="range" id="s4-temp" min="0.1" max="2" step="0.01" value="0.8"></div>
+    <div class="row"><label>Prompt (generation restarts from here)</label><input type="text" id="s4-prompt" value="twinkle, "></div>
+    <div class="row"><label>Attention shown: layer</label><select id="s4-layer"><option value="0">block 1</option><option value="1" selected>block 2</option></select></div>
+    <label class="check"><input type="checkbox" id="s4-compare"> Compare with encoder–decoder (Scene 3)</label>
+    <div class="note">Press ▶ Train first and watch the loss drop, then Play/Step to generate. Hover a context character to see what it attends to.</div>
+  </div>
+</aside>
+
+<aside id="right">
+  <span id="phase-badge">Idle</span>
+  <h2 id="ex-title">Loading…</h2>
+  <div id="ex-text"></div>
+  <div class="wid" id="wid-0"><div class="wtitle"><span>Training loss (cross-entropy)</span><span id="s1-loss"></span></div><canvas class="chart" id="s1-chart"></canvas></div>
+  <div class="wid" id="wid-1">
+    <div class="wtitle"><span>Training loss</span><span id="s2-loss"></span></div><canvas class="chart" id="s2-chart"></canvas>
+    <div id="s2-gradbox"><div class="wtitle"><span>Gradient magnitude per layer (log scale)</span></div><canvas class="chart" id="s2-gchart" style="height:150px"></canvas>
+    <div class="note">Mean |∂L/∂W| for each weight layer, input side on the left. Bars that shrink toward the left = vanishing gradients.</div></div>
+  </div>
+  <div class="wid" id="wid-2"><div class="wtitle"><span>Training loss (on page load)</span><span id="s3-loss"></span></div><canvas class="chart" id="s3-chart"></canvas></div>
+  <div class="wid" id="wid-3">
+    <div class="wtitle"><span>Training loss (next-char cross-entropy)</span><span id="s4-loss"></span></div><canvas class="chart" id="s4-chart"></canvas>
+    <div class="wtitle"><span>Generated text</span><span>window = 16 chars</span></div><div class="gentext" id="s4-text"></div>
+  </div>
+</aside>
+
+<div id="legend">
+  <div class="it"><span class="dot" style="background:var(--pos);box-shadow:0 0 8px var(--pos)"></span>positive value / weight</div>
+  <div class="it"><span class="dot" style="background:var(--neg);box-shadow:0 0 8px var(--neg)"></span>negative value / weight</div>
+  <div class="it"><span class="dot" style="background:var(--zero)"></span>near zero (dim)</div>
+  <div class="it"><span class="dot" style="background:var(--fwd);box-shadow:0 0 8px var(--fwd)"></span>forward signal</div>
+  <div class="it"><span class="dot" style="background:var(--grad);box-shadow:0 0 8px var(--grad)"></span>gradient (backprop)</div>
+  <div class="it"><span class="bar" style="background:var(--h1)"></span><span class="bar" style="background:var(--h2);margin-left:-4px"></span>attention head 1 / 2</div>
+</div>
+
+<footer id="bottom">
+  <button class="btn primary" id="play" title="Space">▶ Play</button>
+  <button class="btn" id="step" title="→">Step ⏭</button>
+  <button class="btn" id="reset" title="R">Reset ↺</button>
+  <div class="speed">Speed <input type="range" id="speed" min="-2" max="4" step="0.05" value="0"><span class="mono" id="speed-v">1.0×</span></div>
+  <button class="btn" id="turbo" title="Skip animations and run many steps per frame">⏩ Turbo</button>
+  <span class="keys"><kbd>Space</kbd> play · <kbd>→</kbd> step · <kbd>R</kbd> reset · <kbd>1</kbd>–<kbd>4</kbd> scenes</span>
+  <span id="status"></span>
+</footer>
+<div id="tooltip"></div>
+<div id="loading"><div>Loading 3D engine…</div><div id="err"></div></div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+// #region MODELS ============================================================
+// Everything in this region is plain JavaScript with no dependency on Three.js
+// or the DOM, so a learner can read it as a tiny ML library.
+
+// ---------- 1. Math utilities ----------------------------------------------
+// Seeded pseudo-random numbers, so "Reset" gives reproducible runs.
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+class RNG {
+  constructor(seed) { this.r = mulberry32(seed); this.spare = null; }
+  next() { return this.r(); }
+  int(n) { return Math.floor(this.r() * n); }
+  // Standard normal sample (Box–Muller transform).
+  randn() {
+    if (this.spare !== null) { const s = this.spare; this.spare = null; return s; }
+    let u = 0; while (u === 0) u = this.r();
+    const v = this.r(), m = Math.sqrt(-2 * Math.log(u));
+    this.spare = m * Math.sin(2 * Math.PI * v);
+    return m * Math.cos(2 * Math.PI * v);
+  }
+}
+const sigmoid = x => 1 / (1 + Math.exp(-x));
+
+// Softmax with temperature over a plain array of logits.
+function softmaxT(logits, T = 1) {
+  let mx = -Infinity; for (const z of logits) mx = Math.max(mx, z / T);
+  const e = Array.from(logits, z => Math.exp(z / T - mx));
+  const s = e.reduce((a, b) => a + b, 0);
+  return e.map(x => x / s);
+}
+
+// ---------- 2. Multilayer perceptron (Scenes 1 & 2) -----------------------
+// Activation functions. `d` is the derivative written in terms of the
+// activation's OUTPUT a = f(z), which is what backprop has on hand.
+const ACT = {
+  sigmoid: { f: sigmoid,              d: a => a * (1 - a),   name: 'sigmoid' },
+  tanh:    { f: Math.tanh,            d: a => 1 - a * a,     name: 'tanh' },
+  relu:    { f: x => (x > 0 ? x : 0), d: a => (a > 0 ? 1 : 0), name: 'ReLU' },
+};
+
+class MLP {
+  // sizes e.g. [2, 4, 1]. Hidden layers use `act`; the output neuron always
+  // uses sigmoid so it can be read as a probability P(class = 1).
+  constructor(sizes, act = 'tanh', seed = 1) {
+    this.sizes = sizes.slice(); this.act = act; this.L = sizes.length - 1;
+    this.rng = new RNG(seed); this.t = 0;
+    this.W = []; this.b = []; this.gW = []; this.gb = [];
+    this.mW = []; this.vW = []; this.mb = []; this.vb = [];
+    for (let l = 0; l < this.L; l++) {
+      const nin = sizes[l], nout = sizes[l + 1];
+      // He init for ReLU, Xavier-style init otherwise: keeps signals a sane size.
+      const std = act === 'relu' ? Math.sqrt(2 / nin) : Math.sqrt(1 / nin) * (act === 'sigmoid' ? 2 : 1);
+      // W[l][i*nout + j] = weight from neuron i (layer l) to neuron j (layer l+1)
+      const W = new Float64Array(nin * nout).map(() => this.rng.randn() * std);
+      this.W.push(W); this.b.push(new Float64Array(nout).fill(act === 'relu' ? 0.05 : 0));
+      for (const arr of [this.gW, this.mW, this.vW]) arr.push(new Float64Array(nin * nout));
+      for (const arr of [this.gb, this.mb, this.vb]) arr.push(new Float64Array(nout));
+    }
+    this.gradMag = new Array(this.L).fill(0);          // mean |dL/dW| per weight layer
+    this.deltaMag = sizes.map(n => new Float64Array(n)); // mean |dL/dz| per neuron
+    this.loss = NaN;
+  }
+  // Forward pass for a single input x. Returns the activations of every layer:
+  // a[0] = x, a[l+1]_j = act( b_j + sum_i a[l]_i * W[i][j] ), a[L] = sigmoid(...)
+  forward(x) {
+    const a = [Float64Array.from(x)];
+    for (let l = 0; l < this.L; l++) {
+      const nin = this.sizes[l], nout = this.sizes[l + 1], W = this.W[l], prev = a[l];
+      const out = new Float64Array(nout);
+      for (let j = 0; j < nout; j++) {
+        let z = this.b[l][j];                      // weighted sum ("pre-activation")
+        for (let i = 0; i < nin; i++) z += prev[i] * W[i * nout + j];
+        out[j] = l === this.L - 1 ? sigmoid(z) : ACT[this.act].f(z);
+      }
+      a.push(out);
+    }
+    return a;
+  }
+  predict(x) { const a = this.forward(x); return a[this.L][0]; }
+  // Full-batch gradient of the binary cross-entropy loss
+  //   L = -mean[ y log p + (1-y) log(1-p) ]
+  // computed by backpropagation. Fills this.gW / this.gb and returns L.
+  computeGrads(X, Y) {
+    const N = X.length, L = this.L;
+    for (let l = 0; l < L; l++) { this.gW[l].fill(0); this.gb[l].fill(0); }
+    for (const d of this.deltaMag) d.fill(0);
+    let loss = 0;
+    for (let n = 0; n < N; n++) {
+      const a = this.forward(X[n]), p = a[L][0], y = Y[n];
+      loss -= y * Math.log(p + 1e-12) + (1 - y) * Math.log(1 - p + 1e-12);
+      // For sigmoid + cross-entropy, dL/dz at the output is simply (p - y).
+      let delta = new Float64Array([p - y]);
+      for (let l = L - 1; l >= 0; l--) {
+        const nin = this.sizes[l], nout = this.sizes[l + 1], W = this.W[l];
+        for (let j = 0; j < nout; j++) this.deltaMag[l + 1][j] += Math.abs(delta[j]) / N;
+        // dL/dW[i][j] = a_i * delta_j  ;  dL/db_j = delta_j
+        for (let i = 0; i < nin; i++) {
+          const ai = a[l][i];
+          for (let j = 0; j < nout; j++) this.gW[l][i * nout + j] += ai * delta[j];
+        }
+        for (let j = 0; j < nout; j++) this.gb[l][j] += delta[j];
+        if (l > 0) {
+          // Chain rule: push the error back through the weights, then through
+          // the activation's slope. Small slopes (sigmoid!) shrink it each layer.
+          const prev = new Float64Array(nin);
+          for (let i = 0; i < nin; i++) {
+            let s = 0;
+            for (let j = 0; j < nout; j++) s += W[i * nout + j] * delta[j];
+            prev[i] = s * ACT[this.act].d(a[l][i]);
+          }
+          delta = prev;
+        }
+      }
+    }
+    for (let l = 0; l < L; l++) {
+      let m = 0;
+      for (let k = 0; k < this.gW[l].length; k++) { this.gW[l][k] /= N; m += Math.abs(this.gW[l][k]); }
+      for (let k = 0; k < this.gb[l].length; k++) this.gb[l][k] /= N;
+      this.gradMag[l] = m / this.gW[l].length;
+    }
+    this.loss = loss / N;
+    return this.loss;
+  }
+  // Plain gradient descent: w <- w - lr * dL/dw
+  applySGD(lr) {
+    for (let l = 0; l < this.L; l++) {
+      for (let k = 0; k < this.W[l].length; k++) this.W[l][k] -= lr * this.gW[l][k];
+      for (let k = 0; k < this.b[l].length; k++) this.b[l][k] -= lr * this.gb[l][k];
+    }
+  }
+  // Adam: gradient descent with momentum + per-weight step-size scaling.
+  applyAdam(lr, b1 = 0.9, b2 = 0.999, eps = 1e-8) {
+    this.t++;
+    const c1 = 1 - Math.pow(b1, this.t), c2 = 1 - Math.pow(b2, this.t);
+    const upd = (w, g, m, v) => {
+      for (let k = 0; k < w.length; k++) {
+        m[k] = b1 * m[k] + (1 - b1) * g[k];
+        v[k] = b2 * v[k] + (1 - b2) * g[k] * g[k];
+        w[k] -= lr * (m[k] / c1) / (Math.sqrt(v[k] / c2) + eps);
+      }
+    };
+    for (let l = 0; l < this.L; l++) {
+      upd(this.W[l], this.gW[l], this.mW[l], this.vW[l]);
+      upd(this.b[l], this.gb[l], this.mb[l], this.vb[l]);
+    }
+  }
+}
+
+// ---------- 3. Datasets ------------------------------------------------------
+const XOR_DATA = { X: [[0, 0], [0, 1], [1, 0], [1, 1]], Y: [0, 1, 1, 0] };
+
+// 2D toy datasets in roughly [-1, 1]^2 for Scene 2.
+function makeDataset(kind, n = 200, seed = 7) {
+  const rng = new RNG(seed), X = [], Y = [];
+  for (let k = 0; k < n; k++) {
+    const c = k % 2; let x, y;
+    if (kind === 'spirals') {
+      // Two interleaved spirals: the classic "needs depth" dataset.
+      const t = 0.15 + 0.85 * (k >> 1) / (n / 2);
+      const ang = t * 1.75 * Math.PI * 2 + c * Math.PI;
+      x = t * Math.cos(ang) * 0.95 + rng.randn() * 0.025;
+      y = t * Math.sin(ang) * 0.95 + rng.randn() * 0.025;
+    } else if (kind === 'circles') {
+      const r = c ? 0.3 + rng.randn() * 0.06 : 0.8 + rng.randn() * 0.06;
+      const ang = rng.next() * Math.PI * 2;
+      x = r * Math.cos(ang); y = r * Math.sin(ang);
+    } else { // moons
+      const ang = rng.next() * Math.PI;
+      if (c === 0) { x = Math.cos(ang) * 0.7 - 0.3; y = Math.sin(ang) * 0.7 - 0.15; }
+      else { x = 0.3 - Math.cos(ang) * 0.7; y = -Math.sin(ang) * 0.7 + 0.15; }
+      x += rng.randn() * 0.06; y += rng.randn() * 0.06;
+    }
+    X.push([x, y]); Y.push(c);
+  }
+  return { X, Y };
+}
+
+// ---------- 4. A tiny reverse-mode autograd for the Transformers -------------
+// A Mat is a row-major matrix. Every operation below computes its output AND
+// (when TAPE is active) records a closure that knows how to push gradients
+// from the output back to its inputs. backward() replays the tape in reverse.
+class Mat {
+  constructor(r, c, d) { this.r = r; this.c = c; this.d = d || new Float32Array(r * c); this.g = null; }
+  G() { return this.g || (this.g = new Float32Array(this.r * this.c)); }
+}
+let TAPE = null;
+function param(r, c, std, rng, fill) {
+  const m = new Mat(r, c);
+  for (let i = 0; i < m.d.length; i++) m.d[i] = fill !== undefined ? fill : rng.randn() * std;
+  m.g = new Float32Array(r * c); m.m = new Float32Array(r * c); m.v = new Float32Array(r * c);
+  m.isParam = true; return m;
+}
+const AG = {
+  // O = A·B  (n×k)(k×m).  dA = dO·Bᵀ,  dB = Aᵀ·dO
+  mm(A, B) {
+    const n = A.r, k = A.c, m = B.c, O = new Mat(n, m), a = A.d, b = B.d, o = O.d;
+    for (let i = 0; i < n; i++) for (let p = 0; p < k; p++) {
+      const av = a[i * k + p], bp = p * m, oi = i * m;
+      for (let j = 0; j < m; j++) o[oi + j] += av * b[bp + j];
+    }
+    if (TAPE) TAPE.push(() => {
+      const go = O.g; if (!go) return;
+      if (!A.isConst) { const ga = A.G();
+        for (let i = 0; i < n; i++) for (let p = 0; p < k; p++) {
+          let s = 0; const bp = p * m, oi = i * m;
+          for (let j = 0; j < m; j++) s += go[oi + j] * b[bp + j];
+          ga[i * k + p] += s;
+        } }
+      if (!B.isConst) { const gb = B.G();
+        for (let i = 0; i < n; i++) for (let p = 0; p < k; p++) {
+          const av = a[i * k + p], bp = p * m, oi = i * m;
+          for (let j = 0; j < m; j++) gb[bp + j] += av * go[oi + j];
+        } }
+    });
+    return O;
+  },
+  // O = A·Bᵀ  (n×k)(m×k)ᵀ — used for attention scores Q·Kᵀ
+  mmBT(A, B) {
+    const n = A.r, k = A.c, m = B.r, O = new Mat(n, m), a = A.d, b = B.d, o = O.d;
+    for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) {
+      let s = 0; for (let p = 0; p < k; p++) s += a[i * k + p] * b[j * k + p];
+      o[i * m + j] = s;
+    }
+    if (TAPE) TAPE.push(() => {
+      const go = O.g; if (!go) return;
+      const ga = A.G(), gb = B.G();
+      for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) {
+        const g = go[i * m + j]; if (g === 0) continue;
+        for (let p = 0; p < k; p++) { ga[i * k + p] += g * b[j * k + p]; gb[j * k + p] += g * a[i * k + p]; }
+      }
+    });
+    return O;
+  },
+  // Add a bias row vector to every row.
+  addRow(A, bias) {
+    const n = A.r, m = A.c, O = new Mat(n, m);
+    for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) O.d[i * m + j] = A.d[i * m + j] + bias.d[j];
+    if (TAPE) TAPE.push(() => {
+      const go = O.g; if (!go) return; const ga = A.G(), gb = bias.G();
+      for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { ga[i * m + j] += go[i * m + j]; gb[j] += go[i * m + j]; }
+    });
+    return O;
+  },
+  linear(X, W, b) { return AG.addRow(AG.mm(X, W), b); },
+  add(A, B) {
+    const O = new Mat(A.r, A.c);
+    for (let i = 0; i < O.d.length; i++) O.d[i] = A.d[i] + B.d[i];
+    if (TAPE) TAPE.push(() => {
+      const go = O.g; if (!go) return;
+      if (!A.isConst) { const ga = A.G(); for (let i = 0; i < go.length; i++) ga[i] += go[i]; }
+      if (!B.isConst) { const gb = B.G(); for (let i = 0; i < go.length; i++) gb[i] += go[i]; }
+    });
+    return O;
+  },
+  relu(A) {
+    const O = new Mat(A.r, A.c);
+    for (let i = 0; i < O.d.length; i++) O.d[i] = A.d[i] > 0 ? A.d[i] : 0;
+    if (TAPE) TAPE.push(() => {
+      const go = O.g; if (!go) return; const ga = A.G();
+      for (let i = 0; i < go.length; i++) if (A.d[i] > 0) ga[i] += go[i];
+    });
+    return O;
+  },
+  scale(A, s) {
+    const O = new Mat(A.r, A.c);
+    for (let i = 0; i < O.d.length; i++) O.d[i] = A.d[i] * s;
+    if (TAPE) TAPE.push(() => {
+      const go = O.g; if (!go) return; const ga = A.G();
+      for (let i = 0; i < go.length; i++) ga[i] += go[i] * s;
+    });
+    return O;
+  },
+  // Row-wise softmax. With causal=true, entry (i, j) for j > i is masked out
+  // (probability exactly 0): position i may only look at positions <= i.
+  softmaxRows(A, causal) {
+    const n = A.r, m = A.c, O = new Mat(n, m);
+    for (let i = 0; i < n; i++) {
+      const lim = causal ? Math.min(i + 1, m) : m; let mx = -Infinity;
+      for (let j = 0; j < lim; j++) mx = Math.max(mx, A.d[i * m + j]);
+      let s = 0;
+      for (let j = 0; j < lim; j++) { const e = Math.exp(A.d[i * m + j] - mx); O.d[i * m + j] = e; s += e; }
+      for (let j = 0; j < lim; j++) O.d[i * m + j] /= s;
+    }
+    if (TAPE) TAPE.push(() => {
+      const go = O.g; if (!go) return; const ga = A.G();
+      // dA_ij = p_ij * (dO_ij - sum_k dO_ik p_ik)
+      for (let i = 0; i < n; i++) {
+        let dot = 0;
+        for (let j = 0; j < m; j++) dot += go[i * m + j] * O.d[i * m + j];
+        for (let j = 0; j < m; j++) ga[i * m + j] += O.d[i * m + j] * (go[i * m + j] - dot);
+      }
+    });
+    return O;
+  },
+  // LayerNorm over each row: y = gamma * (x - mean) / std + beta
+  layerNorm(X, gamma, beta) {
+    const n = X.r, m = X.c, O = new Mat(n, m), xh = new Float32Array(n * m), inv = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      let mu = 0; for (let j = 0; j < m; j++) mu += X.d[i * m + j]; mu /= m;
+      let v = 0; for (let j = 0; j < m; j++) { const t = X.d[i * m + j] - mu; v += t * t; } v /= m;
+      inv[i] = 1 / Math.sqrt(v + 1e-5);
+      for (let j = 0; j < m; j++) {
+        xh[i * m + j] = (X.d[i * m + j] - mu) * inv[i];
+        O.d[i * m + j] = gamma.d[j] * xh[i * m + j] + beta.d[j];
+      }
+    }
+    if (TAPE) TAPE.push(() => {
+      const go = O.g; if (!go) return; const gx = X.G(), gg = gamma.G(), gbt = beta.G();
+      for (let i = 0; i < n; i++) {
+        let s1 = 0, s2 = 0; const dxh = new Float32Array(m);
+        for (let j = 0; j < m; j++) {
+          const g = go[i * m + j];
+          gg[j] += g * xh[i * m + j]; gbt[j] += g;
+          dxh[j] = g * gamma.d[j]; s1 += dxh[j]; s2 += dxh[j] * xh[i * m + j];
+        }
+        for (let j = 0; j < m; j++) gx[i * m + j] += inv[i] / m * (m * dxh[j] - s1 - xh[i * m + j] * s2);
+      }
+    });
+    return O;
+  },
+  // Look up rows of an embedding table.
+  embed(E, ids) {
+    const m = E.c, O = new Mat(ids.length, m);
+    ids.forEach((id, i) => O.d.set(E.d.subarray(id * m, id * m + m), i * m));
+    if (TAPE) TAPE.push(() => {
+      const go = O.g; if (!go) return; const ge = E.G();
+      ids.forEach((id, i) => { for (let j = 0; j < m; j++) ge[id * m + j] += go[i * m + j]; });
+    });
+    return O;
+  },
+  sliceCols(A, s, len) {
+    const n = A.r, m = A.c, O = new Mat(n, len);
+    for (let i = 0; i < n; i++) for (let j = 0; j < len; j++) O.d[i * len + j] = A.d[i * m + s + j];
+    if (TAPE) TAPE.push(() => {
+      const go = O.g; if (!go) return; const ga = A.G();
+      for (let i = 0; i < n; i++) for (let j = 0; j < len; j++) ga[i * m + s + j] += go[i * len + j];
+    });
+    return O;
+  },
+  concatCols(list) {
+    const n = list[0].r, m = list.reduce((s, x) => s + x.c, 0), O = new Mat(n, m);
+    let off = 0;
+    for (const A of list) { for (let i = 0; i < n; i++) for (let j = 0; j < A.c; j++) O.d[i * m + off + j] = A.d[i * A.c + j]; off += A.c; }
+    if (TAPE) TAPE.push(() => {
+      const go = O.g; if (!go) return; let off2 = 0;
+      for (const A of list) { const ga = A.G(); for (let i = 0; i < n; i++) for (let j = 0; j < A.c; j++) ga[i * A.c + j] += go[i * m + off2 + j]; off2 += A.c; }
+    });
+    return O;
+  },
+  // Mean cross-entropy of softmax(logits) against integer targets.
+  // Seeds the backward pass: dL/dlogits = (softmax - onehot) * gscale.
+  crossEntropy(logits, targets, gscale) {
+    const n = logits.r, V = logits.c, g = logits.G(); let loss = 0;
+    for (let i = 0; i < n; i++) {
+      let mx = -Infinity; for (let j = 0; j < V; j++) mx = Math.max(mx, logits.d[i * V + j]);
+      let s = 0; for (let j = 0; j < V; j++) s += Math.exp(logits.d[i * V + j] - mx);
+      for (let j = 0; j < V; j++) {
+        const p = Math.exp(logits.d[i * V + j] - mx) / s;
+        g[i * V + j] += (p - (j === targets[i] ? 1 : 0)) * gscale;
+      }
+      loss -= logits.d[i * V + targets[i]] - mx - Math.log(s);
+    }
+    return loss / n;
+  },
+};
+function backward() { for (let i = TAPE.length - 1; i >= 0; i--) TAPE[i](); TAPE = null; }
+
+// Adam with global gradient-norm clipping, shared by both Transformers.
+function adamStep(params, lr, t, clip = 1.0, b1 = 0.9, b2 = 0.98) {
+  let nrm = 0; for (const p of params) for (let i = 0; i < p.g.length; i++) nrm += p.g[i] * p.g[i];
+  nrm = Math.sqrt(nrm); const sc = nrm > clip ? clip / nrm : 1;
+  const c1 = 1 - Math.pow(b1, t), c2 = 1 - Math.pow(b2, t);
+  for (const p of params) for (let i = 0; i < p.d.length; i++) {
+    const g = p.g[i] * sc;
+    p.m[i] = b1 * p.m[i] + (1 - b1) * g; p.v[i] = b2 * p.v[i] + (1 - b2) * g * g;
+    p.d[i] -= lr * (p.m[i] / c1) / (Math.sqrt(p.v[i] / c2) + 1e-8);
+    p.g[i] = 0;
+  }
+  return nrm;
+}
+
+// Sinusoidal positional encoding (Vaswani et al. 2017):
+// PE[pos, 2i] = sin(pos / 10000^(2i/d)),  PE[pos, 2i+1] = cos(pos / 10000^(2i/d))
+function sinusoidalPE(n, d) {
+  const M = new Mat(n, d); M.isConst = true;
+  for (let pos = 0; pos < n; pos++) for (let i = 0; i < d; i += 2) {
+    const f = pos / Math.pow(10000, i / d);
+    M.d[pos * d + i] = Math.sin(f); if (i + 1 < d) M.d[pos * d + i + 1] = Math.cos(f);
+  }
+  return M;
+}
+const copy = m => Float32Array.from(m.d);
+
+// Multi-head attention shared by both Transformer models.
+// Xq supplies the queries, Xkv supplies keys and values (same matrix for
+// self-attention, the encoder output for cross-attention).
+function attnParams(d, rng) {
+  const s = 1 / Math.sqrt(d);
+  return { Wq: param(d, d, s, rng), bq: param(1, d, 0, rng, 0), Wk: param(d, d, s, rng), bk: param(1, d, 0, rng, 0),
+           Wv: param(d, d, s, rng), bv: param(1, d, 0, rng, 0), Wo: param(d, d, s, rng), bo: param(1, d, 0, rng, 0) };
+}
+function lnParams(d, rng) { return { g: param(1, d, 0, rng, 1), b: param(1, d, 0, rng, 0) }; }
+function ffParams(d, f, rng) {
+  return { W1: param(d, f, 1 / Math.sqrt(d), rng), b1: param(1, f, 0, rng, 0), W2: param(f, d, 1 / Math.sqrt(f), rng), b2: param(1, d, 0, rng, 0) };
+}
+function collectParams(obj, out = []) {
+  if (obj instanceof Mat) { if (obj.isParam) out.push(obj); }
+  else if (obj && typeof obj === 'object') for (const k in obj) collectParams(obj[k], out);
+  return out;
+}
+function mha(Xq, Xkv, p, nHeads, causal, tr) {
+  const d = Xq.c, dh = d / nHeads;
+  const Q = AG.linear(Xq, p.Wq, p.bq);   // what each position is looking for
+  const K = AG.linear(Xkv, p.Wk, p.bk);  // what each position offers as a "label"
+  const V = AG.linear(Xkv, p.Wv, p.bv);  // the content each position will hand over
+  const outs = [], heads = [];
+  for (let h = 0; h < nHeads; h++) {
+    const Qh = AG.sliceCols(Q, h * dh, dh), Kh = AG.sliceCols(K, h * dh, dh), Vh = AG.sliceCols(V, h * dh, dh);
+    // score_ij = q_i · k_j / sqrt(d_head): how well query i matches key j
+    const S = AG.scale(AG.mmBT(Qh, Kh), 1 / Math.sqrt(dh));
+    const A = AG.softmaxRows(S, causal);   // each row now sums to 1
+    const Oh = AG.mm(A, Vh);               // weighted average of the values
+    outs.push(Oh);
+    if (tr) heads.push({ S: copy(S), A: copy(A), O: copy(Oh), n: S.r, m: S.c });
+  }
+  const C = AG.concatCols(outs);
+  const O = AG.linear(C, p.Wo, p.bo);      // mix the heads back together
+  if (tr) Object.assign(tr, { Q: copy(Q), K: copy(K), V: copy(V), heads, concat: copy(C), out: copy(O), n: Xq.r, m: Xkv.r, dh });
+  return O;
+}
+function ffn(X, p, tr) {
+  const H = AG.relu(AG.linear(X, p.W1, p.b1));  // expand to a wider hidden layer
+  const O = AG.linear(H, p.W2, p.b2);           // project back to d_model
+  if (tr) { tr.in = copy(X); tr.H = copy(H); tr.out = copy(O); }
+  return O;
+}
+
+// ---------- 5. Encoder–decoder Transformer (Scene 3) -------------------------
+// Task: reverse a sequence of 4 digits. Vocabulary: 0-9, <s> (start), </s> (end).
+const S2S_VOCAB = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '<s>', '</s>'];
+const BOS = 10, EOS = 11, SEQ_LEN = 4;
+class Seq2SeqTransformer {
+  constructor({ d = 16, heads = 2, ff = 32, seed = 3 } = {}) {
+    const rng = new RNG(seed), V = S2S_VOCAB.length;
+    Object.assign(this, { d, heads, ff, V, step: 0, lossHist: [] });
+    this.emb = param(V, d, 1.0, rng);                      // shared token embedding table
+    this.enc = { sa: attnParams(d, rng), ln1: lnParams(d, rng), ff: ffParams(d, ff, rng), ln2: lnParams(d, rng) };
+    this.dec = { sa: attnParams(d, rng), ln1: lnParams(d, rng), ca: attnParams(d, rng), ln2: lnParams(d, rng),
+                 ff: ffParams(d, ff, rng), ln3: lnParams(d, rng) };
+    this.out = { W: param(d, V, 1 / Math.sqrt(d), rng), b: param(1, V, 0, rng, 0) };
+    this.params = collectParams([this.emb, this.enc, this.dec, this.out]);
+    this.pe = sinusoidalPE(8, d);
+    this.rng = new RNG(seed + 100);
+  }
+  peRows(n) { const M = new Mat(n, this.d, this.pe.d.slice(0, n * this.d)); M.isConst = true; return M; }
+  encode(src, tr) {
+    const E = AG.embed(this.emb, src), P = this.peRows(src.length);
+    const X = AG.add(E, P);                                  // token meaning + position
+    const sa = mha(X, X, this.enc.sa, this.heads, false, tr && (tr.sa = {}));
+    const A1 = AG.layerNorm(AG.add(X, sa), this.enc.ln1.g, this.enc.ln1.b);   // Add & Norm
+    const F = ffn(A1, this.enc.ff, tr && (tr.ff = {}));
+    const M = AG.layerNorm(AG.add(A1, F), this.enc.ln2.g, this.enc.ln2.b);    // Add & Norm
+    if (tr) Object.assign(tr, { ids: src.slice(), emb: copy(E), pe: copy(P), x: copy(X), ln1: copy(A1), mem: copy(M) });
+    return M;
+  }
+  decode(tgtIn, M, tr) {
+    const E = AG.embed(this.emb, tgtIn), P = this.peRows(tgtIn.length);
+    const X = AG.add(E, P);
+    const sa = mha(X, X, this.dec.sa, this.heads, true, tr && (tr.sa = {}));       // masked self-attention
+    const A1 = AG.layerNorm(AG.add(X, sa), this.dec.ln1.g, this.dec.ln1.b);
+    const ca = mha(A1, M, this.dec.ca, this.heads, false, tr && (tr.ca = {}));     // cross-attention to encoder
+    const A2 = AG.layerNorm(AG.add(A1, ca), this.dec.ln2.g, this.dec.ln2.b);
+    const F = ffn(A2, this.dec.ff, tr && (tr.ff = {}));
+    const A3 = AG.layerNorm(AG.add(A2, F), this.dec.ln3.g, this.dec.ln3.b);
+    const logits = AG.linear(A3, this.out.W, this.out.b);
+    if (tr) Object.assign(tr, { ids: tgtIn.slice(), emb: copy(E), pe: copy(P), x: copy(X), ln1: copy(A1), ln2: copy(A2), ln3: copy(A3), logits: copy(logits) });
+    return logits;
+  }
+  sample() { const s = []; for (let i = 0; i < SEQ_LEN; i++) s.push(this.rng.int(10)); return s; }
+  // One Adam step on a batch of random sequences. Returns mean loss.
+  trainStep(batch = 16, lr = 0.004) {
+    let loss = 0;
+    for (let b = 0; b < batch; b++) {
+      const src = this.sample(), tgt = src.slice().reverse();
+      TAPE = [];
+      const M = this.encode(src);
+      const logits = this.decode([BOS, ...tgt], M);
+      loss += AG.crossEntropy(logits, [...tgt, EOS], 1 / (batch * logits.r));
+      backward();
+    }
+    this.step++;
+    const warm = Math.min(1, this.step / 100);
+    adamStep(this.params, lr * warm, this.step);
+    loss /= batch; this.lossHist.push(loss);
+    return loss;
+  }
+  // Greedy decoding: always take the most likely next token.
+  greedy(src) {
+    const M = this.encode(src), out = [BOS];
+    for (let t = 0; t < SEQ_LEN + 1; t++) {
+      const L = this.decode(out, M), V = this.V, row = L.d.subarray((L.r - 1) * V, L.r * V);
+      let best = 0; for (let j = 1; j < V; j++) if (row[j] > row[best]) best = j;
+      out.push(best); if (best === EOS) break;
+    }
+    return out.slice(1);
+  }
+  accuracy(n = 100, seed = 999) {
+    let ok = 0; const rng = new RNG(seed);
+    for (let k = 0; k < n; k++) {
+      const s = []; for (let i = 0; i < SEQ_LEN; i++) s.push(rng.int(10));
+      const o = this.greedy(s), want = [...s.slice().reverse(), EOS];
+      if (o.length === want.length && o.every((v, i) => v === want[i])) ok++;
+    }
+    return ok / n;
+  }
+}
+
+// ---------- 6. Decoder-only character Transformer (Scene 4, GPT-style) -------
+const GPT_TEXT = `twinkle, twinkle, little star,
+how i wonder what you are!
+up above the world so high,
+like a diamond in the sky.
+twinkle, twinkle, little star,
+how i wonder what you are!
+when the blazing sun is gone,
+when he nothing shines upon,
+then you show your little light,
+twinkle, twinkle, all the night.
+twinkle, twinkle, little star,
+how i wonder what you are!
+`;
+class TinyGPT {
+  constructor({ text = GPT_TEXT, d = 16, heads = 2, ff = 64, layers = 2, ctx = 16, seed = 11 } = {}) {
+    const rng = new RNG(seed);
+    this.text = text; this.chars = [...new Set(text)].sort(); this.V = this.chars.length;
+    this.stoi = Object.fromEntries(this.chars.map((c, i) => [c, i]));
+    this.data = [...text].map(c => this.stoi[c]);
+    Object.assign(this, { d, heads, ff, nLayers: layers, ctx, step: 0, lossHist: [] });
+    this.tok = param(this.V, d, 0.5, rng);       // token embeddings (learned)
+    this.pos = param(ctx, d, 0.2, rng);          // position embeddings (learned, as in GPT-2)
+    this.blocks = [];
+    for (let l = 0; l < layers; l++) this.blocks.push({ ln1: lnParams(d, rng), sa: attnParams(d, rng), ln2: lnParams(d, rng), ff: ffParams(d, ff, rng) });
+    this.lnf = lnParams(d, rng);
+    this.out = { W: param(d, this.V, 1 / Math.sqrt(d), rng), b: param(1, this.V, 0, rng, 0) };
+    this.params = collectParams([this.tok, this.pos, this.blocks, this.lnf, this.out]);
+    this.rng = new RNG(seed + 7);
+  }
+  // Pre-LayerNorm decoder block (GPT-2 style):
+  //   h = x + MaskedSelfAttention(LN(x));   x' = h + FFN(LN(h))
+  forward(ids, tr) {
+    const n = ids.length;
+    let X = AG.add(AG.embed(this.tok, ids), AG.embed(this.pos, ids.map((_, i) => i)));
+    if (tr) { tr.ids = ids.slice(); tr.x0 = copy(X); tr.layers = []; }
+    this.blocks.forEach(B => {
+      const lt = tr ? {} : null;
+      const a = AG.layerNorm(X, B.ln1.g, B.ln1.b);
+      const h = AG.add(X, mha(a, a, B.sa, this.heads, true, lt && (lt.sa = {})));
+      const f = ffn(AG.layerNorm(h, B.ln2.g, B.ln2.b), B.ff, lt && (lt.ff = {}));
+      X = AG.add(h, f);
+      if (lt) { lt.h = copy(h); lt.x = copy(X); tr.layers.push(lt); }
+    });
+    const logits = AG.linear(AG.layerNorm(X, this.lnf.g, this.lnf.b), this.out.W, this.out.b);
+    if (tr) { tr.logits = copy(logits); tr.n = n; }
+    return logits;
+  }
+  // Next-token prediction: every position i is trained to predict char i+1.
+  trainStep(batch = 8, lr = 0.006) {
+    let loss = 0; const C = this.ctx;
+    for (let b = 0; b < batch; b++) {
+      const s = this.rng.int(this.data.length - C - 1);
+      const x = this.data.slice(s, s + C), y = this.data.slice(s + 1, s + C + 1);
+      TAPE = [];
+      const logits = this.forward(x);
+      loss += AG.crossEntropy(logits, y, 1 / (batch * C));
+      backward();
+    }
+    this.step++;
+    adamStep(this.params, lr * Math.min(1, this.step / 50), this.step);
+    loss /= batch; this.lossHist.push(loss);
+    return loss;
+  }
+  encode(s) { return [...s].map(c => this.stoi[c] ?? 0); }
+}
+// #endregion MODELS
+
+// #region ENGINE =============================================================
+// Rendering, shared visual primitives (spheres, lines, pulses, labels,
+// charts), the camera rig, and the shared animation timeline.
+const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const lerp = (a, b, t) => a + (b - a) * t;
+const ease = t => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+const fmt = (x, d = 3) => (Number.isFinite(x) ? x.toFixed(d) : String(x));
+const $ = id => document.getElementById(id);
+
+// ---------- Shared color language ----------
+const COL = {
+  pos: new THREE.Color('#ff8a2a'), neg: new THREE.Color('#3b8cff'), zero: new THREE.Color('#2c3242'),
+  fwd: new THREE.Color('#fff2d0'), grad: new THREE.Color('#ff40d9'),
+  h1: new THREE.Color('#2fd0ff'), h2: new THREE.Color('#9dff4a'),
+  q: new THREE.Color('#ffd84a'), k: new THREE.Color('#45ffc2'), v: new THREE.Color('#b48cff'),
+  mask: new THREE.Color('#150509'), white: new THREE.Color('#ffffff'),
+};
+const HEADC = [COL.h1, COL.h2];
+const _c = new THREE.Color();
+// Value -> color: slate gray near 0, blending to saturated orange (positive) or
+// blue (negative) as |v| grows. Only the very largest values get a slight glow.
+function valueColor(v, norm, out = _c, boost = 1) {
+  const m = Math.min(1, Math.abs(v) / (norm || 1)), t = Math.pow(m, 0.8);
+  const base = v >= 0 ? COL.pos : COL.neg, k = (m > 0.85 ? 1 + (m - 0.85) * 1.2 : 1) * boost;
+  out.setRGB((COL.zero.r * (1 - t) + base.r * t) * k, (COL.zero.g * (1 - t) + base.g * t) * k, (COL.zero.b * (1 - t) + base.b * t) * k);
+  return out;
+}
+
+// ---------- Renderer, camera, bloom ----------
+const canvas = $('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+renderer.setSize(innerWidth, innerHeight);
+const world = new THREE.Scene();
+world.background = new THREE.Color('#070a13');
+// Soft lights for the few lit surfaces (Scene 1's output surface).
+world.add(new THREE.AmbientLight(0xffffff, 1.1));
+{ const dl = new THREE.DirectionalLight(0xffffff, 2.2); dl.position.set(4, 10, 8); world.add(dl); }
+const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 3000);
+camera.position.set(0, 2, 18);
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true; controls.dampingFactor = 0.08; controls.rotateSpeed = 0.6; controls.zoomSpeed = 0.9;
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(world, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.45, 0.3, 0.8);
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
+
+// A faint star field so camera fly-throughs feel like motion through space.
+{
+  const n = 2500, pos = new Float32Array(n * 3), rng = new RNG(42);
+  for (let i = 0; i < n; i++) {
+    pos[i * 3] = -300 + rng.next() * 1000; pos[i * 3 + 1] = (rng.next() - 0.5) * 500; pos[i * 3 + 2] = -150 - rng.next() * 500;
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  world.add(new THREE.Points(g, new THREE.PointsMaterial({ color: 0x3a4666, size: 1.1, sizeAttenuation: false, transparent: true, opacity: 0.45 })));
+}
+
+// ---------- Shared geometries & materials (reused everywhere) ----------
+const GEO = {
+  sphere: new THREE.SphereGeometry(1, 20, 14),
+  pulse: new THREE.SphereGeometry(1, 10, 8),
+  cyl: new THREE.CylinderGeometry(1, 1, 1, 6, 1, true),
+  box: new THREE.BoxGeometry(1, 1, 1),
+};
+// "Orb" shader for instanced spheres/boxes: simple diffuse + rim + specular
+// lighting so every element reads as a solid 3D object in its own color.
+const MAT = {
+  orb: new THREE.ShaderMaterial({
+    vertexShader: `varying vec3 vCol; varying vec3 vN; varying vec3 vV;
+      void main(){
+        #ifdef USE_INSTANCING_COLOR
+          vCol = instanceColor;
+        #else
+          vCol = vec3(1.0);
+        #endif
+        vec4 mv = modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+        vN = normalize(normalMatrix * mat3(instanceMatrix) * normal);
+        vV = normalize(-mv.xyz);
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: `varying vec3 vCol; varying vec3 vN; varying vec3 vV;
+      void main(){
+        vec3 n = normalize(vN), v = normalize(vV), L = normalize(vec3(0.35, 0.75, 0.55));
+        float diff = max(dot(n, L), 0.0);
+        float rim = pow(1.0 - max(dot(n, v), 0.0), 2.2);
+        float spec = pow(max(dot(reflect(-L, n), v), 0.0), 28.0);
+        vec3 c = vCol * (0.42 + 0.68 * diff) + vCol * rim * 0.35 + vec3(spec * 0.28);
+        gl_FragColor = vec4(c, 1.0);
+        #include <colorspace_fragment>
+      }`,
+  }),
+  // Lines: per-instance color AND opacity, normal blending (no additive glare
+  // when hundreds of weights overlap).
+  line: new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false,
+    vertexShader: `attribute float instanceAlpha; varying vec3 vCol; varying float vA;
+      void main(){
+        #ifdef USE_INSTANCING_COLOR
+          vCol = instanceColor;
+        #else
+          vCol = vec3(1.0);
+        #endif
+        vA = instanceAlpha;
+        gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+      }`,
+    fragmentShader: `varying vec3 vCol; varying float vA;
+      void main(){ gl_FragColor = vec4(vCol, vA);
+        #include <colorspace_fragment>
+      }`,
+  }),
+  pulse: new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }),
+  pick: new THREE.MeshBasicMaterial({ visible: false }),
+};
+
+// ---------- SphereSet: many glowing spheres in one InstancedMesh ----------
+class SphereSet {
+  constructor(parent, cap, r = 0.1, geo = GEO.sphere, mat = MAT.orb) {
+    const mesh = new THREE.InstancedMesh(geo, mat, cap);
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3);
+    mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
+    mesh.frustumCulled = false;
+    Object.assign(this, { mesh, cap, r, p: new Float32Array(cap * 3), s: new Float32Array(cap * 3), vis: new Uint8Array(cap), val: new Float32Array(cap), dm: true, maxK: mat === MAT.orb ? 1.2 : 3 });
+    for (let i = 0; i < cap; i++) this.s.fill(r, i * 3, i * 3 + 3);
+    parent.add(mesh); this.commit();
+  }
+  place(i, x, y, z, sx, sy, sz) {
+    const p = this.p, s = this.s; p[i * 3] = x; p[i * 3 + 1] = y; p[i * 3 + 2] = z;
+    const r = sx ?? this.r; s[i * 3] = r; s[i * 3 + 1] = sy ?? r; s[i * 3 + 2] = sz ?? r;
+    this.vis[i] = 1; this.dm = true;
+  }
+  pos(i) { return V3(this.p[i * 3], this.p[i * 3 + 1], this.p[i * 3 + 2]); }
+  hide(i) { if (this.vis[i]) { this.vis[i] = 0; this.dm = true; } }
+  hideAll() { this.vis.fill(0); this.dm = true; }
+  color(i, c, k = 1) { k = Math.min(k, this.maxK); this.mesh.instanceColor.setXYZ(i, c.r * k, c.g * k, c.b * k); this.dc = true; }
+  value(i, v, norm, boost = 1) { this.val[i] = v; this.color(i, valueColor(v, norm, _c, boost)); }
+  commit() {
+    if (this.dm) {
+      const a = this.mesh.instanceMatrix.array, p = this.p, s = this.s;
+      for (let i = 0; i < this.cap; i++) {
+        const o = i * 16, k = this.vis[i] ? 1 : 0;
+        a[o] = s[i * 3] * k; a[o + 1] = 0; a[o + 2] = 0; a[o + 3] = 0;
+        a[o + 4] = 0; a[o + 5] = s[i * 3 + 1] * k; a[o + 6] = 0; a[o + 7] = 0;
+        a[o + 8] = 0; a[o + 9] = 0; a[o + 10] = s[i * 3 + 2] * k; a[o + 11] = 0;
+        a[o + 12] = p[i * 3]; a[o + 13] = p[i * 3 + 1]; a[o + 14] = p[i * 3 + 2]; a[o + 15] = 1;
+      }
+      this.mesh.instanceMatrix.needsUpdate = true; this.mesh.boundingSphere = null; this.dm = false;
+    }
+    if (this.dc) { this.mesh.instanceColor.needsUpdate = true; this.dc = false; }
+  }
+}
+
+// ---------- LineSet: thick lines as instanced cylinders ----------
+// Thickness and brightness encode |weight|; additive blending means a dim
+// color reads as "transparent". Optional invisible fat copies make thin
+// lines easy to hover.
+const _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _up = V3(0, 1, 0), _d = V3(), _mid = V3(), _sc = V3();
+class LineSet {
+  constructor(parent, cap, { pick = false, pickR = 0.05 } = {}) {
+    const mesh = new THREE.InstancedMesh(GEO.cyl, MAT.line, cap);
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3);
+    this.alpha = new THREE.InstancedBufferAttribute(new Float32Array(cap).fill(1), 1); mesh.geometry = GEO.cyl.clone(); mesh.geometry.setAttribute('instanceAlpha', this.alpha);
+    mesh.frustumCulled = false; mesh.renderOrder = 1;
+    Object.assign(this, { mesh, cap, a: new Float32Array(cap * 3), b: new Float32Array(cap * 3), rad: new Float32Array(cap), vis: new Uint8Array(cap), pickR, dm: true });
+    parent.add(mesh);
+    if (pick) {
+      this.pickMesh = new THREE.InstancedMesh(GEO.cyl, MAT.pick, cap);
+      this.pickMesh.frustumCulled = false; parent.add(this.pickMesh);
+    }
+    this.commit();
+  }
+  seg(i, a, b, r) {
+    this.a[i * 3] = a.x; this.a[i * 3 + 1] = a.y; this.a[i * 3 + 2] = a.z;
+    this.b[i * 3] = b.x; this.b[i * 3 + 1] = b.y; this.b[i * 3 + 2] = b.z;
+    this.rad[i] = r; this.vis[i] = 1; this.dm = true;
+  }
+  radius(i, r) { if (this.rad[i] !== r) { this.rad[i] = r; this.dm = true; } }
+  hide(i) { if (this.vis[i]) { this.vis[i] = 0; this.dm = true; } }
+  hideAll() { this.vis.fill(0); this.dm = true; }
+  // c = color, a = opacity (0..1)
+  color(i, c, a = 1) { this.mesh.instanceColor.setXYZ(i, c.r, c.g, c.b); this.alpha.setX(i, clamp(a, 0, 1)); this.dc = true; }
+  _mat(i, r) {
+    const A = this.a, B = this.b;
+    _d.set(B[i * 3] - A[i * 3], B[i * 3 + 1] - A[i * 3 + 1], B[i * 3 + 2] - A[i * 3 + 2]);
+    const len = _d.length() || 1e-6;
+    _mid.set(A[i * 3] + _d.x / 2, A[i * 3 + 1] + _d.y / 2, A[i * 3 + 2] + _d.z / 2);
+    _q.setFromUnitVectors(_up, _d.divideScalar(len));
+    return _m.compose(_mid, _q, _sc.set(r, len, r));
+  }
+  commit() {
+    if (this.dm) {
+      for (let i = 0; i < this.cap; i++) {
+        const on = this.vis[i];
+        this.mesh.setMatrixAt(i, this._mat(i, on ? this.rad[i] : 0));
+        if (this.pickMesh) this.pickMesh.setMatrixAt(i, this._mat(i, on ? this.pickR : 0));
+      }
+      this.mesh.instanceMatrix.needsUpdate = true; this.mesh.boundingSphere = null;
+      if (this.pickMesh) { this.pickMesh.instanceMatrix.needsUpdate = true; this.pickMesh.boundingSphere = null; }
+      this.dm = false;
+    }
+    if (this.dc) { this.mesh.instanceColor.needsUpdate = true; this.alpha.needsUpdate = true; this.dc = false; }
+  }
+}
+// Draws a weight as a line: color = sign, opacity + thickness = |w|.
+// k scales opacity (used to dim/boost lines when a neuron is selected).
+// floor/gamma shape the opacity curve: a higher gamma hides weak weights so dense layers stay readable.
+function styleWeight(ls, i, w, norm, rMin = 0.004, rMax = 0.04, k = 1, floor = 0.07, gamma = 1.3) {
+  const m = Math.min(1, Math.abs(w) / (norm || 1));
+  ls.radius(i, rMin + (rMax - rMin) * m);
+  ls.color(i, w >= 0 ? COL.pos : COL.neg, (floor + (0.9 - floor) * Math.pow(m, gamma)) * k);
+}
+
+// ---------- Pulses: small glowing dots that travel along a path ----------
+// Forward data = warm white pulses moving left->right; gradients = magenta
+// pulses moving right->left. Time advances with the timeline (pauses freeze them).
+class Pulses {
+  constructor(parent, cap = 2000) {
+    this.set = new SphereSet(parent, cap, 0.05, GEO.pulse, MAT.pulse);
+    this.list = []; this.cap = cap;
+  }
+  // a, b: THREE.Vector3 (local coords). ctrl: optional bezier control point.
+  emit(a, b, { color = COL.fwd, delay = 0, dur = 0.5, size = 0.06, ctrl = null, k = 1.6 } = {}) {
+    if (this.list.length >= this.cap) return;
+    this.list.push({ a: a.clone(), b: b.clone(), c: ctrl ? ctrl.clone() : null, color, t: -delay, dur, size, k });
+  }
+  clear() { this.list.length = 0; this.set.hideAll(); this.set.commit(); }
+  update(dt) {
+    const S = this.set; let n = 0;
+    this.list = this.list.filter(p => (p.t += dt) < p.dur);
+    for (const p of this.list) {
+      if (p.t < 0) continue;
+      const u = p.t / p.dur, w = 1 - u;
+      let x, y, z;
+      if (p.c) { // quadratic bezier
+        x = w * w * p.a.x + 2 * w * u * p.c.x + u * u * p.b.x;
+        y = w * w * p.a.y + 2 * w * u * p.c.y + u * u * p.b.y;
+        z = w * w * p.a.z + 2 * w * u * p.c.z + u * u * p.b.z;
+      } else { x = lerp(p.a.x, p.b.x, u); y = lerp(p.a.y, p.b.y, u); z = lerp(p.a.z, p.b.z, u); }
+      const s = p.size * (0.4 + 0.6 * Math.sin(Math.PI * u));
+      S.place(n, x, y, z, s); S.color(n, p.color, p.k); n++;
+    }
+    for (let i = n; i < S.cap; i++) S.vis[i] = 0;
+    S.dm = true; S.mesh.count = Math.max(n, 1); S.commit();
+  }
+}
+function bezier(a, c, b, u) {
+  const w = 1 - u;
+  return V3(w * w * a.x + 2 * w * u * c.x + u * u * b.x, w * w * a.y + 2 * w * u * c.y + u * u * b.y, w * w * a.z + 2 * w * u * c.z + u * u * b.z);
+}
+
+// ---------- HTML labels anchored to 3D points ----------
+const Labels = {
+  root: $('labels'), items: [], _v: V3(),
+  // scene: owning scene; pos: local Vector3 (relative to scene.group); owner:
+  // optional Object3D whose .visible gates the label.
+  add(scene, html, pos, cls = '', { owner = null, maxDist = 80, tag = 'div', hover = null } = {}) {
+    const el = document.createElement(tag); el.className = 'lbl ' + cls; el.innerHTML = html;
+    this.root.appendChild(el);
+    const it = { el, scene, pos: pos.clone(), owner, maxDist, hidden: false, shown: true };
+    if (hover) {
+      el.addEventListener('pointerenter', e => { const h = hover(); if (h) Tooltip.show(h, e.clientX, e.clientY); });
+      el.addEventListener('pointermove', e => { const h = hover(); if (h) Tooltip.show(h, e.clientX, e.clientY); });
+      el.addEventListener('pointerleave', () => Tooltip.hide());
+    }
+    this.items.push(it); return it;
+  },
+  update() {
+    const W = innerWidth, H = innerHeight;
+    for (const it of this.items) {
+      let show = it.scene.visibleNow && !it.hidden;
+      if (show && it.owner) { let o = it.owner; while (o) { if (!o.visible) { show = false; break; } o = o.parent; } }
+      if (show) {
+        const v = this._v.copy(it.pos); it.scene.group.localToWorld(v);
+        const dist = v.distanceTo(camera.position);
+        v.project(camera);
+        if (v.z > 1 || dist > it.maxDist || Math.abs(v.x) > 1.2 || Math.abs(v.y) > 1.2) show = false;
+        else it.el.style.transform = `translate(${((v.x + 1) / 2 * W).toFixed(1)}px, ${((1 - v.y) / 2 * H).toFixed(1)}px) translate(-50%, -50%)`;
+      }
+      if (show !== it.shown) { it.el.style.display = show ? '' : 'none'; it.shown = show; }
+    }
+  },
+};
+
+// ---------- Tooltip ----------
+const Tooltip = {
+  el: $('tooltip'),
+  show(html, x, y) {
+    const el = this.el; el.innerHTML = html; el.style.display = 'block';
+    const r = el.getBoundingClientRect();
+    el.style.left = Math.min(x + 16, innerWidth - r.width - 8) + 'px';
+    el.style.top = Math.min(y + 16, innerHeight - r.height - 8) + 'px';
+  },
+  hide() { this.el.style.display = 'none'; },
+};
+
+// ---------- 2D canvas charts ----------
+class LineChart {
+  constructor(canvasEl, { color = '#7cf0ff', log = true } = {}) { this.cv = canvasEl; this.color = color; this.log = log; }
+  draw(vals, marker) {
+    const cv = this.cv, dpr = Math.min(devicePixelRatio, 2), w = cv.clientWidth, h = cv.clientHeight;
+    if (!w) return;
+    if (cv.width !== w * dpr) { cv.width = w * dpr; cv.height = h * dpr; }
+    const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+    g.font = '10px ui-monospace, Menlo, monospace'; g.fillStyle = '#5b6680';
+    if (!vals.length) { g.fillText('no training steps yet', 8, h / 2); return; }
+    const tf = v => (this.log ? Math.log10(Math.max(v, 1e-4)) : v);
+    let lo = Infinity, hi = -Infinity; for (const v of vals) { const t = tf(v); lo = Math.min(lo, t); hi = Math.max(hi, t); }
+    if (hi - lo < 1e-6) { hi += 0.5; lo -= 0.5; }
+    const pad = 6, X = i => pad + 30 + (i / Math.max(1, vals.length - 1)) * (w - 2 * pad - 30), Y = v => pad + (1 - (tf(v) - lo) / (hi - lo)) * (h - 2 * pad - 10);
+    g.strokeStyle = 'rgba(130,150,210,.15)'; g.lineWidth = 1;
+    for (let k = 0; k <= 2; k++) { const yy = pad + k * (h - 2 * pad - 10) / 2; g.beginPath(); g.moveTo(34, yy); g.lineTo(w - pad, yy); g.stroke();
+      const val = this.log ? Math.pow(10, hi - k * (hi - lo) / 2) : hi - k * (hi - lo) / 2; g.fillText(val < 0.01 ? val.toExponential(0) : val.toFixed(2), 2, yy + 3); }
+    g.strokeStyle = this.color; g.lineWidth = 1.6; g.shadowColor = this.color; g.shadowBlur = 6; g.beginPath();
+    const stride = Math.max(1, Math.floor(vals.length / (w * 1.5)));
+    for (let i = 0; i < vals.length; i += stride) { const x = X(i), y = Y(vals[i]); i ? g.lineTo(x, y) : g.moveTo(x, y); }
+    g.lineTo(X(vals.length - 1), Y(vals[vals.length - 1])); g.stroke(); g.shadowBlur = 0;
+    g.fillStyle = '#8b96b0'; g.fillText(`step ${vals.length}`, w - 70, h - 3);
+    if (marker) { g.fillStyle = '#ffd27a'; g.fillText(marker, 36, h - 3); }
+  }
+}
+// Log-scale bar chart (Scene 2's per-layer gradient magnitudes).
+function drawGradBars(cv, vals, labels) {
+  const dpr = Math.min(devicePixelRatio, 2), w = cv.clientWidth, h = cv.clientHeight;
+  if (!w) return;
+  if (cv.width !== w * dpr) { cv.width = w * dpr; cv.height = h * dpr; }
+  const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+  const lo = -8, hi = 0, top = 16, bot = h - 30, n = vals.length, bw = (w - 40) / n;
+  g.font = '10px ui-monospace, Menlo, monospace';
+  for (let e = lo; e <= hi; e += 2) { const y = bot - (e - lo) / (hi - lo) * (bot - top); g.strokeStyle = 'rgba(130,150,210,.13)'; g.beginPath(); g.moveTo(34, y); g.lineTo(w - 4, y); g.stroke(); g.fillStyle = '#5b6680'; g.fillText('1e' + e, 2, y + 3); }
+  const mx = Math.max(...vals, 1e-12);
+  vals.forEach((v, i) => {
+    const t = clamp((Math.log10(Math.max(v, 1e-12)) - lo) / (hi - lo), 0, 1), x = 38 + i * bw, y = bot - t * (bot - top);
+    const rel = v / mx, grd = g.createLinearGradient(0, bot, 0, y);
+    grd.addColorStop(0, 'rgba(255,51,230,.25)'); grd.addColorStop(1, `rgba(255,${Math.round(80 + 150 * (1 - rel))},240,.95)`);
+    g.fillStyle = grd; g.shadowColor = '#ff33e6'; g.shadowBlur = 8 * rel; g.fillRect(x + 3, y, bw - 6, bot - y); g.shadowBlur = 0;
+    g.fillStyle = '#c8d0e2'; g.textAlign = 'center'; g.fillText(v.toExponential(1), x + bw / 2, y - 4);
+    g.fillStyle = '#8b96b0'; g.fillText(labels[i], x + bw / 2, bot + 13); g.textAlign = 'left';
+  });
+  if (n > 1) { const r = vals[n - 1] / Math.max(vals[0], 1e-12); g.fillStyle = r > 30 ? '#ff8af0' : '#7dffb0';
+    g.fillText(`last ÷ first layer = ${r >= 10 ? Math.round(r).toLocaleString() : r.toFixed(1)}×`, 38, h - 3); }
+}
+
+// ---------- Explanation panel ----------
+const Explain = {
+  badge: $('phase-badge'), title: $('ex-title'), text: $('ex-text'), last: '',
+  set(phase, title, html, kind = '') {
+    this.badge.textContent = phase; this.badge.className = kind;
+    this.title.textContent = title;
+    if (html !== this.lastHtml) { this.text.innerHTML = title !== this.lastTitle ? `<div class="fade-in">${html}</div>` : html; this.lastHtml = html; this.lastTitle = title; }
+  },
+};
+
+// ---------- Camera rig: smooth fly-throughs ----------
+const Rig = {
+  anim: null,
+  // How much to back the camera off when the free area between panels is narrow.
+  fit() {
+    const lp = $('left'), rp = $('right'), W = innerWidth;
+    const L = lp.classList.contains('hidden') ? 0 : 10 + lp.offsetWidth, R = rp.classList.contains('hidden') ? W : W - 10 - rp.offsetWidth;
+    return clamp(0.95 / (Math.max(200, R - L) / innerHeight), 1, 2.6);
+  },
+  fly(pos, target, dur = 1.6, arc = 0.18, onDone) {
+    pos = target.clone().add(pos.clone().sub(target).multiplyScalar(this.fit()));
+    const from = camera.position.clone(), fromT = controls.target.clone();
+    this.anim = { from, fromT, to: pos.clone(), toT: target.clone(), t: 0, dur, h: from.distanceTo(pos) * arc, onDone };
+  },
+  update(dt) {
+    const A = this.anim; if (!A) return;
+    A.t = Math.min(1, A.t + dt / A.dur); const e = ease(A.t);
+    camera.position.lerpVectors(A.from, A.to, e); camera.position.y += Math.sin(Math.PI * e) * A.h;
+    controls.target.lerpVectors(A.fromT, A.toT, e);
+    if (A.t >= 1) { this.anim = null; A.onDone && A.onDone(); }
+  },
+};
+
+// ---------- Base class for the four scenes ----------
+class BaseScene {
+  constructor(index, name, origin) {
+    this.index = index; this.name = name;
+    this.group = new THREE.Group(); this.group.position.copy(origin); this.group.visible = false; world.add(this.group);
+    this.pickables = []; this.pulses = new Pulses(this.group);
+    this.queue = []; this.cur = null; this.curT = 0; this.visibleNow = false;
+  }
+  addPick(mesh, handler) { mesh.userData.handler = handler; this.pickables.push(mesh); }
+  label(html, pos, cls, opts) { return Labels.add(this, html, pos, cls, opts); }
+  w(v) { return v.clone().add(this.group.position); }  // local -> world
+  view() { return { pos: V3(0, 0, 20), target: V3() }; }
+  buildStep() { return []; }
+  turbo() {}
+  reset() {}
+  tick() {}
+  idle() { return { phase: 'Idle', title: this.name, html: '' }; }
+  onEnter() {} onLeave() {}
+  onBackgroundClick() {}
+  status() { return ''; }
+}
+
+// ---------- Shared animation timeline ----------
+// Each scene's buildStep() returns a list of phases:
+//   { label, title, dur (seconds at 1x), text() -> html, kind, start(), update(p), end() }
+// Play keeps requesting steps; Step runs exactly one; Turbo skips animation.
+const Timeline = {
+  playing: false, stepping: false, speed: 1, turbo: false, scene: null,
+  get running() { return this.playing || this.stepping; },
+  setScene(s) { this.scene = s; this.stepping = false; },
+  play() { this.playing = true; UI.syncButtons(); },
+  pause() { this.playing = false; this.stepping = false; UI.syncButtons(); },
+  toggle() { this.playing ? this.pause() : this.play(); },
+  step() {
+    if (this.turbo) { this.setTurbo(false); }
+    if (!this.playing) this.stepping = true;
+  },
+  setTurbo(on) {
+    this.turbo = on; if (on) this.flush(); UI.syncButtons();
+  },
+  // Instantly finish the current step (used by Turbo and scene resets).
+  flush() {
+    const s = this.scene; if (!s) return;
+    if (s.cur) { s.cur.end && s.cur.end(); s.cur = null; }
+    for (const ph of s.queue) { ph.start && ph.start(); ph.end && ph.end(); }
+    s.queue = []; s.stepDone = false; s.pulses.clear(); this.stepping = false;
+  },
+  showPhase(ph) {
+    const s = this.scene;
+    Explain.set(ph.label, ph.title || s.name, typeof ph.text === 'function' ? ph.text() : (ph.text || ''), ph.kind || '');
+  },
+  update(dt) {
+    const s = this.scene; if (!s) return;
+    if (this.turbo && this.playing && s.turbo !== BaseScene.prototype.turbo) { s.turbo(); return; }
+    if (!this.running) return;
+    let sdt = dt * this.speed;
+    s.pulses.update(sdt);
+    let guard = 0;
+    while (sdt > 0 && guard++ < 50) {
+      if (!s.cur) {
+        if (!s.queue.length) {
+          if (s.stepDone) {                       // a whole step just finished
+            s.stepDone = false;
+            if (!this.playing) { this.stepping = false; this.showIdle(); return; }
+          }
+          s.queue = s.buildStep() || [];
+          if (!s.queue.length) { this.pause(); this.showIdle(); return; }
+        }
+        s.cur = s.queue.shift(); s.curT = 0; s.cur.start && s.cur.start(); this.showPhase(s.cur);
+      }
+      const use = Math.min(s.cur.dur - s.curT, sdt); s.curT += use; sdt -= use;
+      s.cur.update && s.cur.update(clamp(s.curT / s.cur.dur, 0, 1));
+      if (s.curT >= s.cur.dur - 1e-9) {
+        s.cur.end && s.cur.end(); s.cur = null;
+        if (!s.queue.length) s.stepDone = true;
+      }
+    }
+  },
+  showIdle() { const s = this.scene, i = s.idle(); Explain.set(i.phase, i.title, i.html, i.kind || ''); UI.syncButtons(); },
+};
+// #endregion ENGINE
+
+// #region SCENE BUILDERS =====================================================
+
+// ---------- NetViz: a layered network drawn as spheres + weight lines ----------
+// Reused by Scene 1, Scene 2 and the feed-forward block of Scene 3.
+class NetViz {
+  constructor(sc, o) {
+    Object.assign(this, { x0: 0, dx: 3, y: 0, z: 0, spacing: 1, maxHeight: 1e9, radius: 0.25, rMin: 0.004, rMax: 0.045, pickR: 0.05, edgeK: 1, edgeFloor: 0.07, edgeGamma: 1.3, edgeTop: 1 }, o);
+    this.sc = sc;
+    const ms = o.maxSizes, maxN = ms.reduce((a, b) => a + b, 0);
+    let maxE = 0; for (let l = 0; l + 1 < ms.length; l++) maxE += ms[l] * ms[l + 1];
+    this.group = new THREE.Group(); sc.group.add(this.group);
+    this.nodes = new SphereSet(this.group, maxN, this.radius);
+    this.edges = new LineSet(this.group, maxE, { pick: true, pickR: this.pickR });
+    this.sel = null; this.nodeMap = []; this.edgeMap = [];
+    sc.addPick(this.nodes.mesh, {
+      info: id => this.nodeMap[id] && this.group.visible ? this.onNodeInfo?.(...this.nodeMap[id]) : null,
+      onClick: id => this.nodeMap[id] && this.select(...this.nodeMap[id]),
+    });
+    sc.addPick(this.edges.pickMesh, { info: id => this.edgeMap[id] && this.group.visible ? this.onEdgeInfo?.(...this.edgeMap[id]) : null });
+  }
+  P(l, i) {
+    const n = this.sizes[l], sp = Math.min(this.spacing, this.maxHeight / Math.max(1, n - 1));
+    return V3(this.x0 + l * this.dx, this.y + ((n - 1) / 2 - i) * sp, this.z);
+  }
+  setSizes(sizes) {
+    this.sizes = sizes.slice(); this.sel = null; this.nodeMap = []; this.edgeMap = [];
+    this.offN = []; this.offE = []; let n = 0, e = 0;
+    this.nodes.hideAll(); this.edges.hideAll();
+    sizes.forEach((sz, l) => { this.offN.push(n); for (let i = 0; i < sz; i++) { const p = this.P(l, i); this.nodes.place(n, p.x, p.y, p.z); this.nodeMap[n++] = [l, i]; } });
+    for (let l = 0; l + 1 < sizes.length; l++) {
+      this.offE.push(e);
+      for (let i = 0; i < sizes[l]; i++) for (let j = 0; j < sizes[l + 1]; j++) {
+        this.edges.seg(e, this.P(l, i), this.P(l + 1, j), this.rMin); this.edgeMap[e++] = [l, i, j];
+      }
+    }
+    this.nodes.commit(); this.edges.commit();
+  }
+  ni(l, i) { return this.offN[l] + i; }
+  ei(l, i, j) { return this.offE[l] + i * this.sizes[l + 1] + j; }
+  setNode(l, i, v, norm = 1, boost = 1) { this.nodes.value(this.ni(l, i), v, norm, boost); }
+  colorNode(l, i, c, k = 1) { this.nodes.color(this.ni(l, i), c, k); }
+  // acts[l][i]; layers listed in `only` (or all) are shown, others dimmed.
+  setActs(acts, norm = 1, upto = Infinity) {
+    this.sizes.forEach((sz, l) => { for (let i = 0; i < sz; i++) {
+      if (l <= upto) this.setNode(l, i, acts[l][i], norm); else this.colorNode(l, i, COL.zero);
+    } });
+    this.nodes.commit();
+  }
+  // W[l] is laid out W[l][i*nout + j]; norms[l] scales brightness per layer.
+  setWeights(W, norms) {
+    this._W = W; this._norms = norms;
+    const s = this.sel;
+    for (let l = 0; l + 1 < this.sizes.length; l++) {
+      const nout = this.sizes[l + 1];
+      // edgeTop < 1: only the strongest fraction of weights is drawn (a display choice; the model uses all of them)
+      let thr = 0;
+      if (this.edgeTop < 1) { const a = W[l].map(Math.abs).sort((x, y) => y - x); thr = a[Math.floor(a.length * this.edgeTop)] || 0; }
+      for (let i = 0; i < this.sizes[l]; i++) for (let j = 0; j < nout; j++) {
+        const on = s && ((s[0] === l && s[1] === i) || (s[0] === l + 1 && s[1] === j));
+        const weak = Math.abs(W[l][i * nout + j]) < thr;
+        const k = s ? (on ? 3 : 0.08 * !weak) : this.edgeK * !weak;
+        styleWeight(this.edges, this.ei(l, i, j), W[l][i * nout + j], norms[l], this.rMin, this.rMax, k,
+          on ? 0.25 : this.edgeFloor, on ? 1 : this.edgeGamma);
+      }
+    }
+    this.edges.commit();
+  }
+  select(l, i) {
+    this.sel = this.sel && this.sel[0] === l && this.sel[1] === i ? null : [l, i];
+    if (this._W) this.setWeights(this._W, this._norms);
+  }
+  clearSel() { if (this.sel) { this.sel = null; if (this._W) this.setWeights(this._W, this._norms); } }
+}
+const layerNorms = W => W.map(w => { let m = 0; for (const x of w) m = Math.max(m, Math.abs(x)); return Math.max(m, 0.5); });
+const lerpWeights = (A, B, t) => A.map((a, l) => a.map((x, k) => x + (B[l][k] - x) * t));
+const cloneW = W => W.map(w => Float64Array.from(w));
+
+// =============================================================================
+// SCENE 1 — Neural network learning XOR
+// =============================================================================
+class XORScene extends BaseScene {
+  constructor() {
+    super(0, 'Neural Networks · learning XOR', V3(0, 0, 0));
+    Object.assign(this, { lr: 1.0, H: 4, act: 'tanh', seed: 1, ex: 0, lossHist: [], steps: 0, solvedAt: 0 });
+    this.net = new NetViz(this, { maxSizes: [2, 8, 1], x0: -4, dx: 4, y: 0.4, spacing: 1.05, maxHeight: 6.4, radius: 0.3, rMax: 0.07, pickR: 0.09 });
+    this.net.onNodeInfo = (l, i) => this.nodeInfo(l, i);
+    this.net.onEdgeInfo = (l, i, j) => this.edgeInfo(l, i, j);
+    this.label('Input layer', V3(-4, 4.2, 0), 'title');
+    this.label('training examples (click one to inspect it)', V3(0, -5.45, 0), 'sub');
+    this.label('Hidden layer', V3(0, 4.2, 0), 'title');
+    this.label('Output', V3(4, 4.2, 0), 'title');
+    this.inLbl = [0, 1].map(i => this.label(`x${i + 1}`, V3(-4.75, 0, 0), 'big'));
+    this.outLbl = this.label('ŷ', V3(4.7, 0.4, 0), 'big');
+    this.hLbl = []; for (let i = 0; i < 8; i++) this.hLbl.push(this.label('', V3(), 'sub'));
+    // XOR training-example cards
+    this.cards = XOR_DATA.X.map((x, k) => {
+      const it = this.label('', V3(k % 2 ? 2 : -2, k < 2 ? -3.45 : -4.65, 0), '');
+      it.el.className = 'lbl card'; it.el.addEventListener('click', () => this.showExample(k));
+      return it;
+    });
+    this.buildSurface();
+    this.chart = new LineChart($('s1-chart'), { color: '#ffb36b' });
+    this.rebuild();
+  }
+  view() { return { pos: this.w(V3(3.8, 2.6, 21.5)), target: this.w(V3(3.8, -0.6, 0)) }; }
+
+  buildSurface() {
+    const N = 32, g = new THREE.PlaneGeometry(4, 4, N, N); g.rotateX(-Math.PI / 2);
+    g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 3), 3));
+    this.surfGeo = g; this.surfBase = -1.6; this.surfH = 2.8;
+    const grp = new THREE.Group(); grp.position.set(9.6, 0, 0); this.group.add(grp); this.surfGroup = grp;
+    grp.add(new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })));
+    grp.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ wireframe: true, color: 0xffffff, transparent: true, opacity: 0.08 })));
+    // decision threshold plane at y_hat = 0.5
+    const th = new THREE.Mesh(new THREE.PlaneGeometry(4, 4), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.1, side: THREE.DoubleSide, depthWrite: false }));
+    th.rotation.x = -Math.PI / 2; th.position.y = this.surfBase + 0.5 * this.surfH; grp.add(th);
+    const frame = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(4, this.surfH, 4)), new THREE.LineBasicMaterial({ color: 0x55617f, transparent: true, opacity: 0.7 }));
+    frame.position.y = this.surfBase + this.surfH / 2; grp.add(frame);
+    // the 4 XOR targets as markers
+    this.marks = new SphereSet(grp, 4, 0.16);
+    XOR_DATA.X.forEach((x, k) => {
+      const p = this.surfPos(x[0], x[1], XOR_DATA.Y[k]); this.marks.place(k, p.x, p.y, p.z);
+      this.marks.color(k, XOR_DATA.Y[k] ? COL.pos : COL.neg, 1.8);
+    });
+    this.marks.commit();
+    this.addPick(this.marks.mesh, { info: k => `<b>XOR target</b> for input (${XOR_DATA.X[k]})<br>target y = ${XOR_DATA.Y[k]}<br>network ŷ = <span class="mono">${fmt(this.mlp.predict(XOR_DATA.X[k]), 4)}</span>` });
+    const L = (t, p) => this.label(t, p.add(grp.position), 'sub');
+    L('x₁ = 0', V3(-2, this.surfBase - 0.25, 2.3)); L('x₁ = 1', V3(2, this.surfBase - 0.25, 2.3));
+    L('x₂ = 1', V3(-2.5, this.surfBase - 0.1, -2)); L('x₂ = 0', V3(-2.5, this.surfBase - 0.1, 2));
+    L('ŷ = 1', V3(2.3, this.surfBase + this.surfH, -2)); L('ŷ = 0.5 (decision threshold)', V3(3.4, this.surfBase + this.surfH / 2, -2));
+    this.label('Network output ŷ over the whole input square', V3(9.6, 2.2, 0), 'title');
+    XOR_DATA.X.forEach((x, k) => this.label(`(${x})→${XOR_DATA.Y[k]}`, this.surfPos(x[0], x[1], XOR_DATA.Y[k]).add(grp.position).add(V3(0, 0.35, 0)), 'sub'));
+    // hover the surface: raycast against the mesh itself
+    const surfMesh = grp.children[0];
+    this.addPick(surfMesh, { info: (id, hit) => {
+      const p = hit.point.clone(); grp.worldToLocal(p);
+      const x1 = clamp((p.x + 2) / 4, 0, 1), x2 = clamp((2 - p.z) / 4, 0, 1);
+      return `<b>Network output surface</b><br>input (x₁, x₂) = (${fmt(x1, 2)}, ${fmt(x2, 2)})<br>ŷ = <span class="mono">${fmt(this.mlp.predict([x1, x2]), 4)}</span> → class ${this.mlp.predict([x1, x2]) > 0.5 ? 1 : 0}`;
+    } });
+  }
+  surfPos(x1, x2, yhat) { return V3(-2 + x1 * 4, this.surfBase + yhat * this.surfH, 2 - x2 * 4); }
+  updateSurface() {
+    const pos = this.surfGeo.attributes.position, col = this.surfGeo.attributes.color, P = new Float32Array(pos.count);
+    let lo = 1, hi = 0;
+    for (let k = 0; k < pos.count; k++) { P[k] = this.mlp.predict([(pos.getX(k) + 2) / 4, (2 - pos.getZ(k)) / 4]); lo = Math.min(lo, P[k]); hi = Math.max(hi, P[k]); }
+    for (let k = 0; k < pos.count; k++) {
+      const p = P[k];
+      pos.setY(k, this.surfBase + p * this.surfH);
+      // blue (predicts 0) → slate (unsure) → orange (predicts 1)
+      valueColor(p - 0.5, 0.5, _c);
+      // white band = the decision boundary ŷ = 0.5 (once the surface actually crosses it)
+      if (hi - lo > 0.2 && Math.abs(p - 0.5) < 0.025) _c.setRGB(0.9, 0.92, 0.95);
+      col.setXYZ(k, _c.r, _c.g, _c.b);
+    }
+    pos.needsUpdate = true; col.needsUpdate = true; this.surfGeo.computeBoundingSphere();
+  }
+  rebuild() {
+    this.mlp = new MLP([2, this.H, 1], this.act, this.seed);
+    this.mlp.computeGrads(XOR_DATA.X, XOR_DATA.Y);  // initial loss/gradients (no update yet)
+    this.mlp.gW.forEach(g => g.fill(0)); this.gradReady = false;
+    this.lossHist = []; this.steps = 0; this.solvedAt = 0;
+    this.net.setSizes([2, this.H, 1]);
+    this.hLbl.forEach((it, i) => { it.hidden = i >= this.H; if (i < this.H) { it.pos.copy(this.net.P(1, i)).add(V3(0, 0.52, 0)); it.el.textContent = `h${i + 1}`; } });
+    [0, 1].forEach(i => this.inLbl[i].pos.copy(this.net.P(0, i)).add(V3(-0.8, 0, 0)));
+    this.refresh();
+  }
+  reset() { this.seed++; this.rebuild(); }
+  // Redraw everything from the real model state.
+  refresh() {
+    const W = this.mlp.W;
+    this.net.setWeights(W, layerNorms(W));
+    this.net.setActs(this.mlp.forward(XOR_DATA.X[this.ex]), 1);
+    this.updateSurface(); this.updateCards(); this.updateStats();
+  }
+  showExample(k) {
+    this.ex = k; this.net.setActs(this.mlp.forward(XOR_DATA.X[k]), 1); this.updateCards();
+  }
+  updateCards(active = this.ex, showLoss = true) {
+    XOR_DATA.X.forEach((x, k) => {
+      const p = this.mlp.predict(x), y = XOR_DATA.Y[k], ok = (p > 0.5) === (y === 1);
+      const l = -(y * Math.log(p + 1e-12) + (1 - y) * Math.log(1 - p + 1e-12));
+      this.cards[k].el.innerHTML = `<b>(${x}) → ${y}</b><br>ŷ = <b class="${ok ? 'good' : 'badv'}">${fmt(p, 3)}</b> ${ok ? '✓' : '✗'}${showLoss ? ` <span style="color:var(--dim)">· loss ${fmt(l, 2)}</span>` : ''}`;
+      this.cards[k].el.classList.toggle('active', k === active);
+    });
+  }
+  updateStats() {
+    const loss = this.mlp.loss;
+    $('s1-stat').innerHTML = `step <b>${this.steps}</b><br>loss <b>${fmt(loss, 4)}</b>${this.solvedAt ? `<br><span style="color:#7dffb0">✓ solved at step ${this.solvedAt}</span>` : ''}`;
+    $('s1-loss').textContent = fmt(loss, 4);
+    this.chart.draw(this.lossHist, this.solvedAt ? `solved @ ${this.solvedAt}` : '');
+  }
+  solved() { return XOR_DATA.X.every((x, k) => (this.mlp.predict(x) > 0.5) === (XOR_DATA.Y[k] === 1)) && this.mlp.loss < 0.1; }
+  afterUpdate() {
+    this.steps++; this.lossHist.push(this.mlp.loss);
+    if (!this.solvedAt && this.solved()) this.solvedAt = this.steps;
+  }
+  status() { return `Scene 1 · step ${this.steps} · loss ${fmt(this.mlp.loss, 4)}`; }
+
+  nodeInfo(l, i) {
+    const x = XOR_DATA.X[this.ex], a = this.mlp.forward(x), act = ACT[this.act].name;
+    if (l === 0) return `<b>Input x${i + 1}</b><br>For example (${x}): value = <span class="mono">${a[0][i]}</span><br><span class="k">Inputs just pass their value forward.</span>`;
+    const W = this.mlp.W[l - 1], nout = this.mlp.sizes[l], nin = this.mlp.sizes[l - 1], b = this.mlp.b[l - 1][i];
+    let z = b, terms = [];
+    for (let k = 0; k < nin; k++) { z += a[l - 1][k] * W[k * nout + i]; { const w = W[k * nout + i]; terms.push(`${w < 0 ? '(' : ''}${fmt(w, 2)}${w < 0 ? ')' : ''}·${fmt(a[l - 1][k], 2)}`); } }
+    const name = l === 1 ? `Hidden neuron h${i + 1}` : 'Output neuron ŷ', f = l === 1 ? act : 'sigmoid';
+    return `<b>${name}</b> <span class="k">(${f}) · example (${x})</span><br>z = Σ w·a + b = ${terms.join(' + ')} + ${fmt(b, 2)}<br>&nbsp;&nbsp;= <span class="mono">${fmt(z, 4)}</span><br>a = ${f}(z) = <span class="mono">${fmt(a[l][i], 4)}</span>` +
+      (this.gradReady ? `<br><span class="grad" style="color:#ff7af0">avg |δ| = |∂L/∂z| = ${fmt(this.mlp.deltaMag[l][i], 4)}</span>` : '') + `<br><span class="k">Click to highlight its connections.</span>`;
+  }
+  edgeInfo(l, i, j) {
+    const nout = this.mlp.sizes[l + 1], w = this.mlp.W[l][i * nout + j], g = this.mlp.gW[l][i * nout + j];
+    const from = l === 0 ? `x${i + 1}` : `h${i + 1}`, to = l === 0 ? `h${j + 1}` : 'ŷ';
+    return `<b>Weight ${from} → ${to}</b><br>w = <span class="mono">${fmt(w, 4)}</span><br>` +
+      (this.gradReady ? `∂L/∂w (last step) = <span class="mono" style="color:#ff7af0">${fmt(g, 5)}</span><br>update = −lr·∂L/∂w = ${fmt(-this.lr * g, 5)}` : '<span class="k">Gradient appears after the first backward pass.</span>');
+  }
+
+  // ----- One training step, animated as 4 forward passes → loss → backprop → update -----
+  buildStep() {
+    const X = XOR_DATA.X, Y = XOR_DATA.Y, net = this.net, mlp = this.mlp, P = this.pulses;
+    const actName = ACT[this.act].name, phases = [];
+    X.forEach((x, k) => {
+      let a;
+      phases.push({
+        label: `Forward pass · example ${k + 1}/4`, kind: 'fwd', dur: 0.75,
+        title: `Forward pass: input (${x})`,
+        text: () => `Each neuron computes a <b>weighted sum</b> of its inputs plus a bias, z = Σ wᵢ·xᵢ + b, then squashes it with an <b>activation function</b> (${actName}). ` +
+          `Input (${x}) flows left → right: hidden activations [${a[1].map(v => fmt(v, 2)).join(', ')}], then the output neuron gives <b>ŷ = ${fmt(a[2][0], 3)}</b> (target ${Y[k]}). ` +
+          `Bright orange = large positive, blue = negative, gray ≈ 0. Hover any sphere to see its exact sum.`,
+        start: () => {
+          this.ex = k; a = mlp.forward(x); this.updateCards(k, false);
+          net.setActs(a, 1, 0);
+          for (let i = 0; i < 2; i++) for (let j = 0; j < this.H; j++) {
+            const w = mlp.W[0][i * this.H + j], s = Math.abs(w * a[0][i]);
+            if (s > 0.02) P.emit(net.P(0, i), net.P(1, j), { dur: 0.32, size: 0.05 + 0.06 * Math.min(1, s), color: w >= 0 ? COL.fwd : COL.neg });
+          }
+          for (let j = 0; j < this.H; j++) {
+            const w = mlp.W[1][j], s = Math.abs(w * a[1][j]);
+            P.emit(net.P(1, j), net.P(2, 0), { delay: 0.34, dur: 0.32, size: 0.05 + 0.06 * Math.min(1, s), color: w >= 0 ? COL.fwd : COL.neg });
+          }
+        },
+        update: p => { if (p > 0.45 && !this._h) { this._h = 1; net.setActs(a, 1, 1); } if (p > 0.9 && this._h === 1) { this._h = 2; net.setActs(a, 1, 2); } },
+        end: () => { this._h = 0; net.setActs(a, 1, 2); this.updateCards(k, false); },
+      });
+    });
+    let loss = 0;
+    phases.push({
+      label: 'Computing loss', kind: '', dur: 1.3, title: 'How wrong are we? The loss',
+      text: () => `The <b>loss</b> turns "how wrong" into one number. We use binary cross-entropy: −[y·log ŷ + (1−y)·log(1−ŷ)], averaged over the 4 examples. ` +
+        `It is near 0 when ŷ matches the target and grows quickly when the network is confidently wrong. Right now the loss is <b>${fmt(loss, 4)}</b>. ` +
+        `Training means finding weights that make this number small.`,
+      start: () => {
+        loss = mlp.computeGrads(X, Y); this.gradReady = true;   // real backprop happens here; animated next
+        this.updateCards(-1, true);
+        net.colorNode(2, 0, COL.white, 1.6); net.nodes.commit();
+      },
+      update: p => { const k = 1 + Math.sin(p * Math.PI * 4) * 0.5; net.colorNode(2, 0, COL.grad, 0.6 + k); net.nodes.commit(); },
+      end: () => { net.colorNode(2, 0, COL.grad, 1.2); net.nodes.commit(); },
+    });
+    phases.push({
+      label: 'Backpropagation', kind: 'grad', dur: 1.3, title: 'Backpropagation: blame flows backward',
+      text: () => `Now the error flows <span class="grad">backward</span> (magenta pulses, right → left). Using the chain rule, each weight gets a <b>gradient</b> ∂L/∂w: ` +
+        `how much the loss would change if that weight were nudged. Bigger pulse = bigger gradient. ` +
+        `At the output the error signal is simply ŷ − y; hidden neurons receive it scaled by their outgoing weights and the slope of ${actName}. Hover a line to see its gradient.`,
+      start: () => {
+        let gmax = 1e-9; mlp.gW.forEach(g => g.forEach(v => gmax = Math.max(gmax, Math.abs(v))));
+        for (let j = 0; j < this.H; j++) {
+          const g = Math.abs(mlp.gW[1][j]) / gmax;
+          P.emit(net.P(2, 0), net.P(1, j), { dur: 0.5, size: 0.03 + 0.1 * Math.sqrt(g), color: COL.grad, k: 2 });
+          for (let i = 0; i < 2; i++) {
+            const g2 = Math.abs(mlp.gW[0][i * this.H + j]) / gmax;
+            P.emit(net.P(1, j), net.P(0, i), { delay: 0.55, dur: 0.5, size: 0.03 + 0.1 * Math.sqrt(g2), color: COL.grad, k: 2 });
+          }
+        }
+        let dm = 1e-9; mlp.deltaMag[1].forEach(v => dm = Math.max(dm, v));
+        this._dm = dm;
+      },
+      update: p => {
+        if (p > 0.4) { for (let j = 0; j < this.H; j++) net.colorNode(1, j, COL.grad, 0.25 + 1.4 * mlp.deltaMag[1][j] / this._dm); net.nodes.commit(); }
+      },
+    });
+    let W0, W1;
+    phases.push({
+      label: 'Weight update', kind: '', dur: 1.1, title: 'Gradient descent: nudge every weight',
+      text: () => `Every weight takes a small step <b>against</b> its gradient: w ← w − lr · ∂L/∂w, with learning rate lr = ${fmt(this.lr, 2)}. ` +
+        `Watch the lines change thickness and color. Repeating forward → loss → backward → update many times slowly carves the right shape: ` +
+        `the surface on the right should rise at (0,1) and (1,0) and sink at (0,0) and (1,1). Loss after ${this.steps + 1} steps: <b>${fmt(mlp.loss, 4)}</b>.`,
+      start: () => { W0 = cloneW(mlp.W); mlp.applySGD(this.lr); W1 = cloneW(mlp.W); },
+      update: p => { const W = lerpWeights(W0, W1, ease(p)); net.setWeights(W, layerNorms(W)); },
+      end: () => { this.afterUpdate(); this.refresh(); },
+    });
+    return phases;
+  }
+  turbo() {
+    const n = Math.max(1, Math.round(2 * Timeline.speed));
+    for (let s = 0; s < n; s++) { this.mlp.computeGrads(XOR_DATA.X, XOR_DATA.Y); this.mlp.applySGD(this.lr); this.afterUpdate(); }
+    this.mlp.computeGrads(XOR_DATA.X, XOR_DATA.Y); this.gradReady = true;
+    this.refresh();
+    Explain.set('Turbo training', 'Training fast (animations skipped)', `Running ${n} full training steps per frame, each one a real forward pass, backprop and gradient-descent update. ` +
+      `Loss: <b>${fmt(this.mlp.loss, 4)}</b> after ${this.steps} steps. Watch the surface fold into the XOR shape; press ⏩ Turbo again or Pause to stop and inspect.`);
+  }
+  idle() {
+    if (this.solvedAt) return { phase: 'Solved', title: 'XOR solved ✓', html:
+      `All four examples are now on the correct side of 0.5 (loss <b>${fmt(this.mlp.loss, 4)}</b>, solved at step ${this.solvedAt}). ` +
+      `Look at the surface: a single straight line can't separate XOR, but the hidden layer bends the input space so the output neuron can. ` +
+      `Hover the hidden neurons to see each one's weighted sum. Try 2 hidden neurons or the sigmoid activation and compare how long training takes.` };
+    return { phase: 'Ready', title: 'A neural network learns XOR', html:
+      `XOR outputs 1 when exactly one input is 1. No single straight line separates those points, so we need a <b>hidden layer</b>. ` +
+      `This network has 2 inputs, ${this.H} hidden neurons and 1 output. Every sphere is a neuron and every line a weight, all live values from the model. ` +
+      `Press <b>Step</b> to watch one training step: forward pass → loss → backpropagation → weight update. Press <b>Play</b> to keep going, or <b>⏩ Turbo</b> to train fast.` };
+  }
+  onBackgroundClick() { this.net.clearSel(); }
+}
+
+// Light tints so data points stand out against the darker class regions.
+const PT_POS = new THREE.Color('#ffa24a'), PT_NEG = new THREE.Color('#5fb0ff');
+// =============================================================================
+// SCENE 2 — Deep MLP on spirals / circles / moons
+// =============================================================================
+class DeepScene extends BaseScene {
+  constructor() {
+    super(1, 'Deep Learning · going deeper', V3(150, 0, 0));
+    Object.assign(this, { kind: 'spirals', act: 'relu', depth: 3, lr: 0.02, opt: 'adam', seed: 5, showGrad: true, layerView: false, probe: 0, steps: 0, lossHist: [] });
+    this.planeY = -3.4; this.scale = 3.3; this.R = 4 / this.scale;
+    this.net = new NetViz(this, { maxSizes: [2, 8, 8, 8, 8, 8, 8, 1], dx: 2.3, y: 2.3, spacing: 0.6, radius: 0.19, rMax: 0.032, pickR: 0.04 });
+    this.net.onNodeInfo = (l, i) => this.nodeInfo(l, i);
+    this.net.onEdgeInfo = (l, i, j) => this.edgeInfo(l, i, j);
+    this.layerLbls = []; for (let l = 0; l < 8; l++) this.layerLbls.push(this.label('', V3(), 'sub'));
+    // data plane with decision-boundary texture
+    this.texN = 48; this.texData = new Uint8Array(this.texN * this.texN * 4);
+    this.tex = new THREE.DataTexture(this.texData, this.texN, this.texN, THREE.RGBAFormat); this.tex.colorSpace = THREE.SRGBColorSpace; this.tex.magFilter = THREE.LinearFilter; this.tex.minFilter = THREE.LinearFilter;
+    const plane = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), new THREE.MeshBasicMaterial({ map: this.tex, side: THREE.DoubleSide }));
+    plane.rotation.x = -Math.PI / 2; plane.position.y = this.planeY; this.group.add(plane);
+    this.addPick(plane, { info: (id, hit) => {
+      const p = hit.point.clone(); this.group.worldToLocal(p); const x = p.x / this.scale, y = -p.z / this.scale, q = this.mlp.predict([x, y]);
+      return `<b>Decision surface</b><br>point (${fmt(x, 2)}, ${fmt(y, 2)})<br>P(orange) = <span class="mono">${fmt(q, 4)}</span><br><span class="k">White line = where the network is exactly 50/50.</span>`;
+    } });
+    this.label('Dataset + learned decision boundary', V3(0, this.planeY, 4.5), 'title');
+    this.points = new SphereSet(this.group, 200, 0.09);
+    this.addPick(this.points.mesh, {
+      info: i => { const x = this.data.X[i]; return `<b>Data point #${i}</b><br>(x, y) = (${fmt(x[0], 3)}, ${fmt(x[1], 3)})<br>true class: <b style="color:${this.data.Y[i] ? 'var(--pos)' : 'var(--neg)'}">${this.data.Y[i] ? 'orange (1)' : 'blue (0)'}</b><br>model P(orange) = <span class="mono">${fmt(this.mlp.predict(x), 4)}</span><br><span class="k">Click to send this point through the network.</span>`; },
+      onClick: i => { this.probe = i; this.placeProbe(); this.showProbe(); },
+    });
+    this.ring = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.025, 8, 32), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+    this.ring.rotation.x = -Math.PI / 2; this.group.add(this.ring);
+    this.probeLine = new LineSet(this.group, 2);
+    // layer-by-layer view: one cube per layer
+    this.lvGroup = new THREE.Group(); this.group.add(this.lvGroup); this.lvGroup.visible = false;
+    this.lvPts = new SphereSet(this.lvGroup, 200 * 8, 0.035);
+    this.lvCubes = []; this.lvLbls = [];
+    for (let l = 0; l < 8; l++) {
+      const c = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.7, 1.7, 1.7)), new THREE.LineBasicMaterial({ color: 0x5a678a }));
+      this.lvGroup.add(c); this.lvCubes.push(c);
+      this.lvLbls.push(this.label('', V3(), 'sub', { owner: c }));
+    }
+    this.addPick(this.lvPts.mesh, { info: id => {
+      const l = Math.floor(id / 200), n = id % 200; if (!this.lvGroup.visible || l > this.depth) return null;
+      const a = this.mlp.forward(this.data.X[n])[l];
+      return `<b>Point #${n} as seen by ${l === 0 ? 'the input layer' : 'hidden layer ' + l}</b><br>coords = (${Array.from(a.slice(0, 3), v => fmt(v, 3)).join(', ')})<br><span class="k">Position = activations of the first 3 neurons in that layer.</span>`;
+    } });
+    this.chart = new LineChart($('s2-chart'), { color: '#ffb36b' });
+    this.setData(); this.rebuild();
+  }
+  view() { return { pos: this.w(V3(0, 4.5, 17)), target: this.w(V3(0, 0.6, 0)) }; }
+  setData() {
+    this.data = makeDataset(this.kind, 200, 7);
+    this.data.X.forEach((x, i) => { this.points.place(i, x[0] * this.scale, this.planeY + 0.08, -x[1] * this.scale); this.points.color(i, this.data.Y[i] ? PT_POS : PT_NEG); });
+    this.points.commit();
+  }
+  rebuild() {
+    const sizes = [2, ...Array(this.depth).fill(8), 1];
+    this.mlp = new MLP(sizes, this.act, this.seed);
+    this.net.x0 = -(sizes.length - 1) * this.net.dx / 2;
+    this.net.setSizes(sizes);
+    this.mlp.computeGrads(this.data.X, this.data.Y);   // initial gradients for the bars (no update)
+    this.steps = 0; this.lossHist = []; this.bestAcc = 0;
+    const names = sizes.map((s, l) => (l === 0 ? 'input' : l === sizes.length - 1 ? 'output' : `hidden ${l}`));
+    this.layerLbls.forEach((it, l) => { it.hidden = l >= sizes.length; if (!it.hidden) { it.el.textContent = names[l]; it.pos.copy(this.net.P(l, 0)).add(V3(0, 0.55, 0)); if (sizes[l] === 1) it.pos.y += 0.1; } });
+    this.layoutLayerView();
+    this.placeProbe(); this.refresh();
+  }
+  reset() { this.seed++; this.rebuild(); }
+  placeProbe() {
+    const x = this.data.X[this.probe], p = V3(x[0] * this.scale, this.planeY + 0.1, -x[1] * this.scale);
+    this.ring.position.copy(p);
+    this.probeLine.seg(0, p, this.net.P(0, 0), 0.006); this.probeLine.seg(1, p, this.net.P(0, 1), 0.006);
+    this.probeLine.color(0, COL.white, 0.5); this.probeLine.color(1, COL.white, 0.5); this.probeLine.commit();
+  }
+  showProbe(upto = Infinity) { this.net.setActs(this.mlp.forward(this.data.X[this.probe]), this.act === 'relu' ? 2 : 1, upto); }
+  accuracy() { let a = 0; this.data.X.forEach((x, i) => { a += (this.mlp.predict(x) > 0.5) === (this.data.Y[i] === 1); }); return a / this.data.X.length; }
+  refresh(full = true) {
+    const W = this.mlp.W; this.net.setWeights(W, layerNorms(W)); this.showProbe();
+    if (full) { this.updateBoundary(); if (this.layerView) this.updateLayerView(); }
+    this.updateStats();
+  }
+  updateBoundary() {
+    const N = this.texN, d = this.texData, R = this.R, P = new Float32Array(N * N);
+    let lo = 1, hi = 0;
+    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+      const p = this.mlp.predict([-R + (c + 0.5) / N * 2 * R, -R + (r + 0.5) / N * 2 * R]);
+      P[r * N + c] = p; lo = Math.min(lo, p); hi = Math.max(hi, p);
+    }
+    for (let k = 0; k < N * N; k++) {
+      const p = P[k], m = Math.abs(p - 0.5) * 2, o = k * 4;
+      let R0, G0, B0;
+      // white line = decision boundary (only once the output actually spans both classes)
+      // sRGB colors: dark slate when unsure, deep orange / deep blue when confident
+      if (hi - lo > 0.2 && Math.abs(p - 0.5) < 0.035) { R0 = 235; G0 = 240; B0 = 250; }
+      else { const [r1, g1, b1] = p > 0.5 ? [120, 52, 14] : [18, 52, 122], t = Math.pow(m, 0.6); R0 = 30 + (r1 - 30) * t; G0 = 34 + (g1 - 34) * t; B0 = 46 + (b1 - 46) * t; }
+      d[o] = R0; d[o + 1] = G0; d[o + 2] = B0; d[o + 3] = 255;
+    }
+    this.tex.needsUpdate = true;
+  }
+  layoutLayerView() {
+    const L = this.depth + 1;
+    this.lvCubes.forEach((c, l) => {
+      c.visible = l < L; if (l >= L) return;
+      c.position.set(this.net.P(l, 0).x, 7.1, 0);
+      this.lvLbls[l].pos.set(c.position.x, 8.25, 0); this.lvLbls[l].el.textContent = l === 0 ? 'input space' : `layer ${l} space`;
+    });
+  }
+  updateLayerView() {
+    const L = this.depth + 1, acts = this.data.X.map(x => this.mlp.forward(x)), P = this.lvPts;
+    P.hideAll();
+    for (let l = 0; l < 8; l++) {
+      if (l >= L) continue;
+      const dims = Math.min(3, this.mlp.sizes[l]), lo = [0, 0, 0].map(() => Infinity), hi = [0, 0, 0].map(() => -Infinity);
+      acts.forEach(a => { for (let k = 0; k < dims; k++) { lo[k] = Math.min(lo[k], a[l][k]); hi[k] = Math.max(hi[k], a[l][k]); } });
+      const c = this.lvCubes[l].position;
+      acts.forEach((a, n) => {
+        const q = [0, 0, 0]; for (let k = 0; k < dims; k++) q[k] = hi[k] - lo[k] > 1e-6 ? ((a[l][k] - lo[k]) / (hi[k] - lo[k]) - 0.5) * 1.6 : 0;
+        P.place(l * 200 + n, c.x + q[0], c.y + q[1], c.z + q[2]);
+        P.color(l * 200 + n, this.data.Y[n] ? PT_POS : PT_NEG);
+      });
+    }
+    P.commit();
+  }
+  updateStats() {
+    const acc = this.accuracy();
+    $('s2-stat').innerHTML = `step <b>${this.steps}</b> · loss <b>${fmt(this.mlp.loss, 4)}</b><br>training accuracy <b>${(acc * 100).toFixed(1)}%</b>`;
+    $('s2-loss').textContent = fmt(this.mlp.loss, 4);
+    this.chart.draw(this.lossHist);
+    $('s2-gradbox').style.display = this.showGrad ? '' : 'none';
+    if (this.showGrad) drawGradBars($('s2-gchart'), this.mlp.gradMag, this.mlp.gradMag.map((_, l) => `W${l + 1}`));
+  }
+  status() { return `Scene 2 · step ${this.steps} · loss ${fmt(this.mlp.loss, 4)} · acc ${(this.accuracy() * 100).toFixed(0)}%`; }
+  trainOnce() {
+    this.mlp.computeGrads(this.data.X, this.data.Y);
+    this.opt === 'adam' ? this.mlp.applyAdam(this.lr) : this.mlp.applySGD(this.lr);
+    this.steps++; this.lossHist.push(this.mlp.loss);
+  }
+  nodeInfo(l, i) {
+    const a = this.mlp.forward(this.data.X[this.probe]), L = this.mlp.L, act = l === L ? 'sigmoid' : ACT[this.act].name;
+    const name = l === 0 ? `Input ${i === 0 ? 'x' : 'y'}` : l === L ? 'Output neuron' : `Hidden layer ${l}, neuron ${i + 1}`;
+    return `<b>${name}</b>${l ? ` <span class="k">(${act})</span>` : ''}<br>activation for probe point #${this.probe} = <span class="mono">${fmt(a[l][i], 4)}</span>` +
+      (l ? `<br><span style="color:#ff7af0">avg |∂L/∂z| over dataset = ${this.mlp.deltaMag[l][i].toExponential(2)}</span>` : '') + `<br><span class="k">Click to highlight its connections.</span>`;
+  }
+  edgeInfo(l, i, j) {
+    const n = this.mlp.sizes[l + 1], w = this.mlp.W[l][i * n + j], g = this.mlp.gW[l][i * n + j];
+    return `<b>Weight</b> layer ${l} neuron ${i + 1} → layer ${l + 1} neuron ${j + 1}<br>w = <span class="mono">${fmt(w, 4)}</span><br>∂L/∂w = <span class="mono" style="color:#ff7af0">${g.toExponential(2)}</span><br><span class="k">This line belongs to weight layer W${l + 1} (mean |grad| ${this.mlp.gradMag[l].toExponential(1)}).</span>`;
+  }
+  buildStep() {
+    const net = this.net, mlp = this.mlp, P = this.pulses, L = mlp.L, sizes = mlp.sizes, phases = [], actN = ACT[this.act].name;
+    let a, loss, acc;
+    phases.push({
+      label: 'Forward pass', kind: 'fwd', dur: 1.0, title: 'Forward pass through a deep network',
+      text: () => `The ringed point (${fmt(this.data.X[this.probe][0], 2)}, ${fmt(this.data.X[this.probe][1], 2)}) enters the 2 input neurons and passes through <b>${this.depth} hidden layer${this.depth > 1 ? 's' : ''}</b> of 8 ${actN} neurons. ` +
+        `Each layer builds features out of the previous layer's features: early layers can only draw straight cuts, later layers <b>combine</b> those cuts into curves. ` +
+        `Output P(orange) = <b>${fmt(a[L][0], 3)}</b>. (The real update below uses all 200 points at once.)`,
+      start: () => {
+        a = mlp.forward(this.data.X[this.probe]); net.setActs(a, this.act === 'relu' ? 2 : 1, -1);
+        const per = 0.9 / (L + 1);
+        P.emit(this.ring.position, net.P(0, 0), { dur: per, size: 0.07 }); P.emit(this.ring.position, net.P(0, 1), { dur: per, size: 0.07 });
+        for (let l = 0; l < L; l++) {
+          const nout = sizes[l + 1]; let mx = 1e-9;
+          for (let i = 0; i < sizes[l]; i++) for (let j = 0; j < nout; j++) mx = Math.max(mx, Math.abs(mlp.W[l][i * nout + j] * a[l][i]));
+          for (let i = 0; i < sizes[l]; i++) for (let j = 0; j < nout; j++) {
+            const s = Math.abs(mlp.W[l][i * nout + j] * a[l][i]) / mx;
+            if (s > 0.12) P.emit(net.P(l, i), net.P(l + 1, j), { delay: per * (l + 1), dur: per, size: 0.03 + 0.05 * s, color: COL.fwd });
+          }
+        }
+      },
+      update: p => { const upto = Math.floor(p * (L + 1.2)); if (upto !== this._upto) { this._upto = upto; net.setActs(a, this.act === 'relu' ? 2 : 1, upto); } },
+      end: () => { this._upto = -1; net.setActs(a, this.act === 'relu' ? 2 : 1); },
+    });
+    phases.push({
+      label: 'Computing loss', dur: 0.7, title: 'Loss over the whole dataset',
+      text: () => `All 200 points are pushed forward and scored with cross-entropy. Loss = <b>${fmt(loss, 4)}</b>, accuracy = <b>${(acc * 100).toFixed(1)}%</b>. ` +
+        `With only one layer this dataset would be impossible (the classes are not linearly separable); depth lets the network warp space until they are.`,
+      start: () => { loss = mlp.computeGrads(this.data.X, this.data.Y); acc = this.accuracy(); this.updateStats(); },
+    });
+    phases.push({
+      label: 'Backpropagation', kind: 'grad', dur: 1.2, title: 'Gradients flowing backward, layer by layer',
+      text: () => {
+        const g = mlp.gradMag, r = g[g.length - 1] / Math.max(g[0], 1e-12);
+        return `Gradients flow from the output back toward the input (magenta, right → left). At every layer they are multiplied by the weights <b>and by the slope of the activation</b>. ` +
+          (this.act === 'sigmoid' ? `Sigmoid's slope is at most 0.25, so the signal <b>shrinks at every layer</b>: the last layer's gradient is ${r >= 10 ? Math.round(r).toLocaleString() : r.toFixed(1)}× the first's. This is the <b>vanishing gradient</b> problem: early layers barely learn. ` :
+            this.act === 'relu' ? `ReLU's slope is exactly 1 for active neurons, so gradients pass through without shrinking (last ÷ first ≈ ${r.toFixed(1)}×). That is a big reason ReLU made deep nets trainable. ` :
+              `tanh's slope is at most 1 and usually less, so gradients shrink a bit with depth (last ÷ first ≈ ${r.toFixed(1)}×). `) +
+          `See the gradient bar chart on the right.`;
+      },
+      start: () => {
+        let gmax = 1e-12; mlp.gW.forEach(g => g.forEach(v => gmax = Math.max(gmax, Math.abs(v))));
+        const per = 1.1 / L;
+        for (let l = L - 1; l >= 0; l--) {
+          const nout = sizes[l + 1];
+          for (let i = 0; i < sizes[l]; i++) for (let j = 0; j < nout; j++) {
+            const g = Math.abs(mlp.gW[l][i * nout + j]) / gmax;
+            if (g > 0.002 || (i + j) % 6 === 0) P.emit(net.P(l + 1, j), net.P(l, i), { delay: per * (L - 1 - l), dur: per, size: 0.012 + 0.09 * Math.sqrt(g), color: COL.grad, k: 2 });
+          }
+        }
+        let dm = 1e-12; mlp.deltaMag.forEach(d => d.forEach(v => dm = Math.max(dm, v)));
+        sizes.forEach((sz, l) => { if (l) for (let i = 0; i < sz; i++) net.colorNode(l, i, COL.grad, 0.15 + 1.5 * Math.sqrt(mlp.deltaMag[l][i] / dm)); });
+        net.nodes.commit();
+      },
+    });
+    let W0, W1;
+    phases.push({
+      label: 'Weight update', dur: 0.6, title: 'Update all weights',
+      text: () => `${this.opt === 'adam' ? '<b>Adam</b> steps each weight using a running average of its gradient, rescaled per weight, which partly hides small gradients.' : 'Plain <b>gradient descent</b>: every weight moves by −lr·gradient, so tiny gradients mean tiny changes.'} ` +
+        `The colored plane below shows the new decision boundary: orange where the network says "orange", blue elsewhere, white where it is unsure. Step ${this.steps}.`,
+      start: () => { W0 = cloneW(mlp.W); this.opt === 'adam' ? mlp.applyAdam(this.lr) : mlp.applySGD(this.lr); W1 = cloneW(mlp.W); this.steps++; this.lossHist.push(loss); },
+      update: p => { const W = lerpWeights(W0, W1, ease(p)); net.setWeights(W, layerNorms(W)); },
+      end: () => this.refresh(),
+    });
+    return phases;
+  }
+  turbo() {
+    const n = Math.max(1, Math.round(5 * Timeline.speed));
+    for (let s = 0; s < n; s++) this.trainOnce();
+    this.mlp.computeGrads(this.data.X, this.data.Y);
+    this._tf = (this._tf || 0) + 1;
+    this.refresh(this._tf % 2 === 0);
+    Explain.set('Turbo training', 'Training fast (animations skipped)', `${n} full-batch training steps per frame. Step ${this.steps}, loss <b>${fmt(this.mlp.loss, 4)}</b>, accuracy <b>${(this.accuracy() * 100).toFixed(1)}%</b>. ` +
+      `Watch the boundary on the plane sharpen${this.layerView ? ' and the point clouds above each layer pull apart' : ''}. ${this.act === 'sigmoid' && this.depth >= 4 ? 'With deep sigmoid, progress is slow: the early layers get almost no gradient.' : ''}`);
+  }
+  tick(dt) { if (this.visibleNow) { const s = 1 + 0.15 * Math.sin(performance.now() / 250); this.ring.scale.setScalar(s); } }
+  idle() {
+    const acc = this.accuracy();
+    if (this.steps && acc > 0.97) return { phase: 'Trained', title: 'The network untangled the data', html:
+      `Training accuracy is <b>${(acc * 100).toFixed(1)}%</b> after ${this.steps} steps. Each hidden layer composed simple cuts from the layer below into more complex shapes. ` +
+      `Turn on <b>Layer-by-layer view</b> to see how each layer re-arranges the points so the classes come apart. Then switch to <b>sigmoid with 6 layers</b> and <b>plain SGD</b> to see training stall from vanishing gradients.` };
+    return { phase: 'Ready', title: 'Why go deeper?', html:
+      `A single layer can only draw straight lines. The <b>two spirals</b> below wrap around each other, so we need a <b>deep</b> network: here ${this.depth} hidden layer${this.depth > 1 ? 's' : ''} of 8 ${ACT[this.act].name} neurons. ` +
+      `Each layer re-describes the data in terms of features from the layer before. Press <b>Step</b> to see one training step, or <b>⏩ Turbo</b> + Play to train quickly and watch the boundary form. ` +
+      `The bar chart shows how strong the gradient is at each layer: the key to understanding <b>vanishing gradients</b>.` };
+  }
+  onBackgroundClick() { this.net.clearSel(); }
+}
+
+// ---------- Transformer visual primitives ----------
+// Sheet: a matrix of spheres. Each COLUMN is one token's vector, each ROW one dimension.
+class Sheet {
+  constructor(sc, o) {
+    Object.assign(this, { rows: 16, colSp: 0.8, rowSp: 0.19, r: 0.07, tint: null, split: 0, fixed: false, sub: '', desc: '', n: 0, chipCls: 'sub' }, o);
+    this.sc = sc; this.group = new THREE.Group(); this.group.visible = false; sc.group.add(this.group);
+    this.set = new SphereSet(this.group, this.cols * this.rows, this.r);
+    const W = (this.cols - 1) * this.colSp + 0.6, H = (this.rows - 1) * this.rowSp + 0.36;
+    const plate = (c, h, yc) => {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(W, h), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.06, depthWrite: false, side: THREE.DoubleSide }));
+      m.position.set(this.x, yc, -0.1); this.group.add(m);
+    };
+    const outline = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(W, H)), new THREE.LineBasicMaterial({ color: this.tint || 0x6a7799, transparent: true, opacity: 0.55 }));
+    outline.position.set(this.x, this.y, -0.1); this.group.add(outline);
+    if (this.split) for (let h = 0; h < this.split; h++) {
+      // each head's band is marked by a colored strip on the left edge instead of a full fill
+      const hh = H / this.split, yc = this.y + H / 2 - hh * (h + 0.5);
+      plate(new THREE.Color(0.35, 0.42, 0.6), hh - 0.04, yc);
+      const strip = new THREE.Mesh(new THREE.PlaneGeometry(0.07, hh - 0.08), new THREE.MeshBasicMaterial({ color: HEADC[h] }));
+      strip.position.set(this.x - W / 2 - 0.08, yc, -0.09); this.group.add(strip);
+    } else plate(this.tint || new THREE.Color(0.35, 0.42, 0.6), H, this.y);
+    if (this.tint && this.split) {
+      const bar = new THREE.Mesh(new THREE.PlaneGeometry(W, 0.06), new THREE.MeshBasicMaterial({ color: this.tint.clone().multiplyScalar(0.5) }));
+      bar.position.set(this.x, this.y + H / 2 + 0.05, -0.09); this.group.add(bar);
+    }
+    this.titleLbl = sc.label(this.name, V3(this.x, this.y + H / 2 + 0.5, 0), 'title', { owner: this.group, maxDist: 40 });
+    if (this.sub) sc.label(this.sub, V3(this.x, this.y + H / 2 + 0.22, 0), this.fixed ? 'tag fixed' : 'sub', { owner: this.group, maxDist: 30 });
+    this.colLbl = []; for (let c = 0; c < this.cols; c++) this.colLbl.push(sc.label('', V3(this.cx(c), this.y - H / 2 - 0.2, 0), this.chipCls, { owner: this.group, maxDist: 30 }));
+    sc.addPick(this.set.mesh, { info: id => this.info(id) });
+  }
+  cx(c) { return this.x + (c - (this.cols - 1) / 2) * this.colSp; }
+  P(c, j) { return V3(this.cx(c), this.y + ((this.rows - 1) / 2 - j) * this.rowSp, 0); }
+  mid(c) { return V3(this.cx(c), this.y, 0); }
+  // data: row-major [n x rows] (token-major), exactly as the model trace stores it.
+  setData(data, n, toks, upto = Infinity) {
+    this.data = data; this.n = n; this.toks = toks;
+    let mx = 0.3; for (let k = 0; k < n * this.rows; k++) mx = Math.max(mx, Math.abs(data[k]));
+    this.norm = mx;
+    for (let c = 0; c < this.cols; c++) for (let j = 0; j < this.rows; j++) {
+      const id = c * this.rows + j;
+      if (c < n && c <= upto) { const p = this.P(c, j); this.set.place(id, p.x, p.y, p.z); this.set.value(id, data[c * this.rows + j], mx); }
+      else this.set.hide(id);
+    }
+    this.set.commit();
+    this.colLbl.forEach((it, c) => { it.hidden = c >= n || c > upto; if (!it.hidden) it.el.textContent = toks[c]; });
+  }
+  show(on = true) { this.group.visible = on; }
+  info(id) {
+    const c = Math.floor(id / this.rows), j = id % this.rows;
+    if (!this.group.visible || c >= this.n) return null;
+    const head = this.split ? ` · <span style="color:${j < this.rows / 2 ? 'var(--h1)' : 'var(--h2)'}">head ${j < this.rows / 2 ? 1 : 2}</span>` : '';
+    return `<b>${this.name}</b><br>token <b>${this.toks[c]}</b> (position ${c}) · dimension ${j}${head}<br>value = <span class="mono">${fmt(this.data[c * this.rows + j], 4)}</span>${this.desc ? `<br><span class="k">${this.desc}</span>` : ''}`;
+  }
+}
+
+// ScoreGrid: attention scores as a grid of glowing boxes (rows = queries,
+// columns = keys). Box height grows toward the viewer. morph(0) shows raw
+// scores q·k/√d, morph(1) shows softmax weights. Masked cells are black.
+class ScoreGrid {
+  constructor(sc, o) {
+    Object.assign(this, { cell: 0.42, head: 0, label: true }, o);
+    this.sc = sc; this.group = new THREE.Group(); this.group.visible = false; sc.group.add(this.group);
+    this.boxes = new SphereSet(this.group, this.maxN * this.maxM, 1, GEO.box, MAT.orb);
+    this.title = sc.label(this.name, V3(), 'title', { owner: this.group, maxDist: 40 });
+    this.rowL = []; this.colL = [];
+    if (this.label) {
+      for (let i = 0; i < this.maxN; i++) this.rowL.push(sc.label('', V3(), 'sub', { owner: this.group, maxDist: 25 }));
+      for (let j = 0; j < this.maxM; j++) this.colL.push(sc.label('', V3(), 'sub', { owner: this.group, maxDist: 25 }));
+    }
+    sc.addPick(this.boxes.mesh, { info: id => this.info(id) });
+  }
+  pos(i, j) { return V3(this.x + (j - (this.m - 1) / 2) * this.cell, this.y + ((this.n - 1) / 2 - i) * this.cell, 0); }
+  setData(S, A, n, m, rowToks, colToks, causal) {
+    Object.assign(this, { S, A, n, m, rowToks, colToks, causal });
+    this.title.pos.set(this.x, this.y + this.n * this.cell / 2 + 0.55, 0);
+    this.rowL.forEach((it, i) => { it.hidden = i >= n; if (i < n) { it.el.textContent = rowToks[i]; it.pos.copy(this.pos(i, 0)).add(V3(-this.cell * 0.9, 0, 0)); } });
+    this.colL.forEach((it, j) => { it.hidden = j >= m; if (j < m) { it.el.textContent = colToks[j]; it.pos.copy(this.pos(0, j)).add(V3(0, this.cell * 0.85, 0)); } });
+    this.morph(this.t ?? 0);
+  }
+  masked(i, j) { return this.causal && j > i; }
+  morph(t) {
+    this.t = t; const { n, m, S, A, cell, maxM } = this; let smax = 1e-6;
+    for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) if (!this.masked(i, j)) smax = Math.max(smax, Math.abs(S[i * m + j]));
+    this.boxes.hideAll(); const hc = HEADC[this.head], c2 = new THREE.Color();
+    for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) {
+      const id = i * maxM + j, p = this.pos(i, j);
+      if (this.masked(i, j)) { this.boxes.place(id, p.x, p.y, 0.01, cell * 0.88, cell * 0.88, 0.02); this.boxes.color(id, COL.mask); continue; }
+      const s = S[i * m + j], a = A[i * m + j], h = lerp(Math.abs(s) / smax * 0.9, a * 1.5, t) + 0.03;
+      this.boxes.place(id, p.x, p.y, h / 2, cell * 0.84, cell * 0.84, h);
+      valueColor(s, smax, c2); const z = COL.zero, w = Math.pow(a, 0.7);
+      const pr = z.r + (hc.r - z.r) * w, pg = z.g + (hc.g - z.g) * w, pb = z.b + (hc.b - z.b) * w;
+      this.boxes.color(id, c2.setRGB(lerp(c2.r, pr, t), lerp(c2.g, pg, t), lerp(c2.b, pb, t)));
+    }
+    this.boxes.commit();
+  }
+  show(on = true) { this.group.visible = on; }
+  info(id) {
+    const i = Math.floor(id / this.maxM), j = id % this.maxM;
+    if (!this.group.visible || i >= this.n || j >= this.m) return null;
+    const head = `<span style="color:${this.head ? 'var(--h2)' : 'var(--h1)'}">head ${this.head + 1}</span>`;
+    if (this.masked(i, j)) return `<b>Masked cell</b> · ${head}<br>query <b>${this.rowToks[i]}</b> (pos ${i}) may not look at <b>${this.colToks[j]}</b> (pos ${j}): it is in the future.<br>score set to −∞ → weight exactly 0.`;
+    return `<b>${this.name}</b> · ${head}<br>query <b>${this.rowToks[i]}</b> (pos ${i}) → key <b>${this.colToks[j]}</b> (pos ${j})<br>score q·k/√d = <span class="mono">${fmt(this.S[i * this.m + j], 4)}</span><br>attention weight (softmax) = <span class="mono">${fmt(this.A[i * this.m + j], 4)}</span>`;
+  }
+}
+
+// ArcView: attention drawn as curved arcs between tokens. Thickness and
+// brightness = attention weight. Each head bends its arcs in its own direction.
+class ArcView {
+  constructor(sc, o) {
+    Object.assign(this, { sp: 0.9, segs: 16, cross: false, keyY: 0, bends: [V3(0, 1, 0), V3(0, -1, 0)], base: 0.3, slope: 0.42, chipCls: 'chip small', keyChipCls: 'chip small' }, o);
+    this.sc = sc; this.group = new THREE.Group(); this.group.visible = false; sc.group.add(this.group);
+    const cap = 2 * this.maxTok * (this.maxKey || this.maxTok) * this.segs;
+    this.lines = new LineSet(this.group, cap); this.arcs = [];
+    this.qChips = []; this.kChips = [];
+    for (let i = 0; i < this.maxTok; i++) this.qChips.push(sc.label('', V3(), this.chipCls, { owner: this.group, maxDist: 45, hover: o.chipHover ? () => o.chipHover(i) : null }));
+    if (this.cross) for (let j = 0; j < this.maxKey; j++) this.kChips.push(sc.label('', V3(), this.keyChipCls, { owner: this.group, maxDist: 45 }));
+    if (this.name) this.title = sc.label(this.name, V3(this.x, this.titleY ?? this.y + 2.3, 0), 'title', { owner: this.group, maxDist: 40 });
+  }
+  qPos(i) { return V3(this.x + (i - ((this.fixedN ?? this.nq) - 1) / 2) * this.sp + (this.shift || 0), this.y, 0); }
+  kPos(j) { return this.cross ? V3(this.x + (j - (this.nk - 1) / 2) * this.sp, this.keyY, 0) : this.qPos(j); }
+  // heads: array of {A, n, m}; onlyQuery: draw arcs for one query position only.
+  setData(heads, nq, nk, qToks, kToks, causal, onlyQuery = null) {
+    Object.assign(this, { heads, nq, nk, qToks, kToks, causal, onlyQuery });
+    this.layoutChips(); this.drawArcs();
+  }
+  layoutChips() {
+    this.qChips.forEach((it, i) => { it.hidden = i >= this.nq; if (!it.hidden) { it.el.textContent = this.qToks[i]; it.pos.copy(this.qPos(i)); } });
+    this.kChips.forEach((it, j) => { it.hidden = j >= this.nk; if (!it.hidden) { it.el.textContent = this.kToks[j]; it.pos.copy(this.kPos(j)); } });
+  }
+  drawArcs() {
+    const L = this.lines; L.hideAll(); this.arcs = []; let idx = 0;
+    this.heads.forEach((hd, h) => {
+      for (let i = 0; i < this.nq; i++) {
+        if (this.onlyQuery !== null && i !== this.onlyQuery) continue;
+        for (let j = 0; j < this.nk; j++) {
+          if (this.causal && j > i) continue;
+          const w = hd.A[i * this.nk + j]; if (w < 0.03) continue;
+          let a = this.kPos(j), b = this.qPos(i);
+          if (!this.cross && i === j) { a = a.clone().add(V3(-0.14, 0, 0)); b = b.clone().add(V3(0.14, 0, 0)); }
+          const dist = this.cross ? 0 : Math.abs(i - j) * this.sp;
+          const ctrl = a.clone().add(b).multiplyScalar(0.5).add(this.bends[h].clone().multiplyScalar(this.base + this.slope * dist));
+          this.arcs.push({ h, i, j, w, a, b, ctrl });
+          let prev = a;
+          for (let s = 1; s <= this.segs; s++) {
+            const p = bezier(a, ctrl, b, s / this.segs);
+            if (idx < L.cap) { L.seg(idx, prev, p, 0.004 + 0.036 * w); L.color(idx, HEADC[h], 0.1 + 0.85 * w); idx++; }
+            prev = p;
+          }
+        }
+      }
+    });
+    L.commit();
+  }
+  // Pulses travel from the key (information source) to the query that reads it.
+  emit(P, dur = 0.7, delay = 0) {
+    for (const a of this.arcs) if (a.w > 0.08) P.emit(a.a, a.b, { ctrl: a.ctrl, color: HEADC[a.h], size: 0.035 + 0.07 * a.w, dur, delay: delay + a.i * 0.05, k: 2 });
+  }
+  show(on = true) { this.group.visible = on; }
+}
+
+// ProbBars: probability of every vocabulary item as a row of glowing bars.
+class ProbBars {
+  constructor(sc, o) {
+    Object.assign(this, { sp: 0.5, maxH: 3 }, o);
+    this.sc = sc; this.group = new THREE.Group(); this.group.visible = false; sc.group.add(this.group);
+    this.V = this.vocab.length; this.bars = new SphereSet(this.group, this.V, 1, GEO.box, MAT.orb);
+    this.lbls = this.vocab.map((v, k) => sc.label(v, V3(this.bx(k), this.y - 0.25, 0.2), 'sub', { owner: this.group, maxDist: 35 }));
+    this.pl = [0, 1, 2].map(() => sc.label('', V3(), 'sub', { owner: this.group, maxDist: 35 }));
+    if (this.name) sc.label(this.name, V3(this.x, this.y + this.maxH + 0.7, 0), 'title', { owner: this.group, maxDist: 40 });
+    sc.addPick(this.bars.mesh, { info: k => this.info(k) });
+    this.probs = new Array(this.V).fill(0);
+  }
+  bx(k) { return this.x + (k - (this.V - 1) / 2) * this.sp; }
+  set(probs, { chosen = -1, grow = 1, hl = -1, logits = null, T = 1 } = {}) {
+    Object.assign(this, { probs, chosen, logits, T });
+    for (let k = 0; k < this.V; k++) {
+      const h = 0.03 + probs[k] * this.maxH * grow;
+      this.bars.place(k, this.bx(k), this.y + h / 2, 0, this.sp * 0.62, h, this.sp * 0.62);
+      if (k === chosen) this.bars.color(k, COL.white);
+      else if (k === hl) this.bars.color(k, COL.h1);
+      else { const t = Math.sqrt(probs[k]); this.bars.color(k, _c.setRGB(COL.zero.r + (COL.pos.r - COL.zero.r) * t, COL.zero.g + (COL.pos.g - COL.zero.g) * t, COL.zero.b + (COL.pos.b - COL.zero.b) * t)); }
+      this.lbls[k].el.style.color = k === chosen ? '#fff' : '';
+      this.lbls[k].el.style.fontWeight = k === chosen ? '700' : '';
+    }
+    this.bars.commit();
+    const top = [...probs.keys()].sort((a, b) => probs[b] - probs[a]).slice(0, 3);
+    this.pl.forEach((it, r) => { const k = top[r]; it.el.textContent = (probs[k] * 100).toFixed(probs[k] < 0.1 ? 1 : 0) + '%'; it.pos.set(this.bx(k), this.y + 0.03 + probs[k] * this.maxH * grow + 0.25, 0); it.hidden = grow < 0.5 || probs[k] < 0.02; });
+  }
+  show(on = true) { this.group.visible = on; }
+  info(k) {
+    if (!this.group.visible) return null;
+    return `<b>Next token "${this.vocab[k]}"</b><br>probability = <span class="mono">${fmt(this.probs[k], 4)}</span>` +
+      (this.logits ? `<br>logit z = <span class="mono">${fmt(this.logits[k], 3)}</span>${this.T !== 1 ? `<br>softmax(z / T) with temperature T = ${fmt(this.T, 2)}` : ''}` : '');
+  }
+}
+
+// =============================================================================
+// SCENE 3 — Encoder–decoder Transformer reversing digit sequences
+// =============================================================================
+const tokName = id => S2S_VOCAB[id];
+class TransformerScene extends BaseScene {
+  constructor() {
+    super(2, 'The Transformer · encoder–decoder', V3(300, 0, 0));
+    this.model = new Seq2SeqTransformer(); this.trained = false; this.acc = 0; this.src = [1, 2, 3, 4]; this.follow = true;
+    this.si = 0; this.ran = false;
+    const EY = 4, DY = -6.5; this.EY = EY; this.DY = DY;
+    const S = (o) => new Sheet(this, o);
+    this.sh = {
+      emb: S({ name: 'Token embeddings', sub: 'learned lookup table', x: 0, y: EY, cols: 4, desc: 'This column is the learned embedding-table row for this token.' }),
+      pe: S({ name: 'Positional encoding', sub: 'fixed sin/cos formula · not learned', fixed: true, x: 3.6, y: EY, cols: 4, tint: new THREE.Color(1, 0.8, 0.4), desc: 'Hand-set formula (not learned): PE(pos,2i)=sin(pos/10000^(2i/16)), PE(pos,2i+1)=cos(…).' }),
+      x: S({ name: 'X = embedding + position', x: 7.2, y: EY, cols: 4, desc: 'Element-wise sum of the two sheets to the left.' }),
+      q: S({ name: 'Queries Q = X·W_Q', sub: 'what am I looking for?', x: 11.2, y: EY, cols: 4, split: 2, tint: COL.q, desc: 'Learned projection W_Q. Rows 0–7 feed head 1, rows 8–15 feed head 2.' }),
+      k: S({ name: 'Keys K = X·W_K', sub: 'what do I contain?', x: 14.4, y: EY, cols: 4, split: 2, tint: COL.k, desc: 'Learned projection W_K.' }),
+      v: S({ name: 'Values V = X·W_V', sub: 'what will I hand over?', x: 17.6, y: EY, cols: 4, split: 2, tint: COL.v, desc: 'Learned projection W_V.' }),
+      cat: S({ name: 'Heads concatenated', sub: 'Σ weight × V, per head', x: 30.6, y: EY, cols: 4, split: 2, desc: 'Head output = attention-weighted average of that head’s value vectors.' }),
+      ao: S({ name: 'Attention output', sub: '× W_O (mixes heads)', x: 33.8, y: EY, cols: 4, desc: 'Concatenated heads times the learned output projection W_O.' }),
+      n1: S({ name: 'Add & LayerNorm', sub: 'X + attention, normalised', x: 37.2, y: EY, cols: 4, desc: 'Residual connection (add the input back) followed by LayerNorm.' }),
+      mem: S({ name: 'Encoder output = memory', sub: 'after FFN + Add & Norm', x: 50, y: EY, cols: 4, tint: new THREE.Color(0.5, 0.4, 1), desc: 'Final encoder vectors. The decoder reads these through cross-attention.' }),
+      dx: S({ name: 'Decoder input: embedding + PE', x: 0, y: DY, cols: 5, desc: 'Same embedding table and positional encoding as the encoder.' }),
+      dn1: S({ name: 'Add & LayerNorm', sub: 'after masked self-attention', x: 13.8, y: DY, cols: 5 }),
+      dn2: S({ name: 'Add & LayerNorm', sub: 'after cross-attention', x: 27.4, y: DY, cols: 5 }),
+      dn3: S({ name: 'FFN → Add & LayerNorm', sub: 'final decoder vectors', x: 31.4, y: DY, cols: 5 }),
+    };
+    // attention grids
+    const G = (o) => new ScoreGrid(this, o);
+    this.eg = [0, 1].map(h => G({ name: `Head ${h + 1}: scores Q·Kᵀ/√d`, x: 22.2, y: EY + (h ? -1.45 : 1.25), maxN: 4, maxM: 4, head: h }));
+    this.dg = [0, 1].map(h => G({ name: `Head ${h + 1}: masked scores`, x: 4.9, y: DY + (h ? -1.6 : 1.45), maxN: 5, maxM: 5, head: h }));
+    this.cg = [0, 1].map(h => G({ name: `Head ${h + 1}: cross-attention`, x: 18.4, y: DY + (h ? -1.6 : 1.45), maxN: 5, maxM: 4, head: h }));
+    // arcs
+    this.ea = new ArcView(this, { name: 'Self-attention arcs', x: 26.5, y: EY, maxTok: 4, sp: 0.95 });
+    this.da = new ArcView(this, { name: 'Masked self-attention', x: 9.4, y: DY, maxTok: 5, sp: 0.85 });
+    this.ca = new ArcView(this, { name: 'Cross-attention: decoder → encoder', x: 23, y: DY - 1.1, keyY: DY + 1.7, maxTok: 5, maxKey: 4, sp: 0.95, cross: true,
+      bends: [V3(-0.3, 0, 1.3), V3(0.3, 0, -1.3)], base: 1, slope: 0, titleY: DY + 2.9, keyChipCls: 'chip small' });
+    this.label('memory tokens (from encoder)', V3(23, DY + 2.25, 0), 'sub', { owner: this.ca.group, maxDist: 30 });
+    // the feed-forward block, drawn in Scene 1's neuron style
+    this.ffn = new NetViz(this, { maxSizes: [16, 32, 16], x0: 41, dx: 2.9, y: EY, spacing: 0.19, maxHeight: 4.6, radius: 0.065, rMin: 0.0015, rMax: 0.018, pickR: 0.02, edgeK: 1, edgeFloor: 0.1, edgeGamma: 1.6, edgeTop: 0.18 });
+    this.ffn.setSizes([16, 32, 16]); this.ffn.group.visible = false;
+    this.ffn.onNodeInfo = (l, i) => `<b>FFN ${['input', 'hidden (ReLU)', 'output'][l]} neuron ${i}</b><br>token <b>${tokName(this.src[this.ffTok])}</b> (position ${this.ffTok})<br>value = <span class="mono">${fmt(this.ffActs[l][i], 4)}</span>`;
+    this.ffn.onEdgeInfo = (l, i, j) => { const W = l ? this.model.enc.ff.W2 : this.model.enc.ff.W1; return `<b>FFN weight</b> ${l ? 'W₂' : 'W₁'}[${i}, ${j}]<br>w = <span class="mono">${fmt(W.d[i * W.c + j], 4)}</span> <span class="k">(learned)</span>`; };
+    this.label('Feed-forward network', V3(43.9, EY + 3.05, 0), 'title', { owner: this.ffn.group, maxDist: 40 });
+    this.label('same small MLP applied to each token separately · 16 → 32 (ReLU) → 16 · strongest 18% of weights drawn (click a neuron for all)', V3(43.9, EY + 2.75, 0), 'sub', { owner: this.ffn.group, maxDist: 40 });
+    this.ffnTokLbl = this.label('', V3(43.9, EY - 2.8, 0), 'chip', { owner: this.ffn.group, maxDist: 40 });
+    // output probabilities
+    this.bars = new ProbBars(this, { name: 'Output: softmax over the vocabulary', x: 38.2, y: DY - 1.7, vocab: S2S_VOCAB, sp: 0.55, maxH: 3.2 });
+    this.outChips = []; for (let i = 0; i < 5; i++) this.outChips.push(this.label('', V3(36.4 + i * 0.9, DY - 3.0, 0), 'chip', { owner: this.bars.group, maxDist: 45 }));
+    this.label('generated so far:', V3(34.3, DY - 3.0, 0), 'sub', { owner: this.bars.group, maxDist: 45 });
+    // input chips under the embedding sheet
+    this.inChips = [0, 1, 2, 3].map(c => this.label('', V3(this.sh.emb.cx(c), EY - 2.25, 0), 'chip', { owner: this.sh.emb.group, maxDist: 45 }));
+    this.label('input tokens', V3(-2.2, EY - 2.25, 0), 'sub', { owner: this.sh.emb.group, maxDist: 45 });
+    this.decChips = [0, 1, 2, 3, 4].map(c => this.label('', V3(this.sh.dx.cx(c), DY - 2.25, 0), 'chip', { owner: this.sh.dx.group, maxDist: 45 }));
+    // big section labels
+    this.label('ENCODER', V3(-3.4, EY + 2.6, 0), 'big', { maxDist: 120 });
+    this.label('DECODER', V3(-3.4, DY + 2.6, 0), 'big', { maxDist: 120 });
+    // memory "bus": encoder output feeds the decoder's cross-attention
+    this.busA = V3(50, EY - 2.0, 0); this.busC = V3(40, DY + 5.2, 0); this.busB = V3(23, DY + 2.1, 0);
+    this.bus = new LineSet(this.group, 30); { let prev = this.busA; for (let s = 1; s <= 30; s++) { const p = bezier(this.busA, this.busC, this.busB, s / 30); this.bus.seg(s - 1, prev, p, 0.012); this.bus.color(s - 1, new THREE.Color(0.5, 0.4, 1), 0.5); prev = p; } }
+    this.bus.commit(); this.bus.mesh.visible = false;
+    this.chart = new LineChart($('s3-chart'), { color: '#7cf0ff' });
+    this.hideAll();
+  }
+  get stages() { return TF_STAGES; }
+  view() { return { pos: this.w(V3(24, 0, 40)), target: this.w(V3(24, -1.2, 0)) }; }
+  focus(f, off) { if (!this.follow) return; const t = this.w(f); Rig.fly(t.clone().add(off), t, 1.1, 0.05); }
+  hideAll() {
+    Object.values(this.sh).forEach(s => s.show(false)); [...this.eg, ...this.dg, ...this.cg].forEach(g => g.show(false));
+    [this.ea, this.da, this.ca, this.bars].forEach(o => o.show(false)); this.ffn.group.visible = false; this.bus.mesh.visible = false;
+  }
+  // ----- background training on page load -----
+  background(isActive) {
+    if (this.trained) return;
+    const t0 = performance.now(), lim = isActive ? 24 : 5, m = this.model;
+    while (performance.now() - t0 < lim) {
+      m.trainStep();
+      // Every 100 steps: quick check on 50 random sequences; once perfect (and past
+      // 1000 steps), confirm on 300 fresh sequences before declaring it trained.
+      if (m.step % 100 === 0) {
+        this.acc = m.accuracy(50);
+        if ((this.acc === 1 && m.step >= 1000 && m.accuracy(300) === 1) || m.step >= 4000) { this.finishTraining(); break; }
+      }
+    }
+    if (!this.trained) {
+      $('s3-prog').style.width = Math.min(95, m.step / 11) + '%';
+      $('s3-train').innerHTML = `step ${m.step} · loss ${fmt(m.lossHist[m.lossHist.length - 1], 4)} · accuracy ${(this.acc * 100).toFixed(0)}%`;
+      if (m.step % 10 === 0 && isActive) { this.chart.draw(m.lossHist); $('s3-loss').textContent = fmt(m.lossHist[m.lossHist.length - 1], 4); }
+      if (isActive && !Timeline.running) Timeline.showIdle();
+    }
+  }
+  finishTraining() {
+    this.trained = true; this.acc = this.model.accuracy(500, 2024);
+    $('s3-prog').style.width = '100%';
+    $('s3-train').innerHTML = `✓ trained: ${this.model.step} Adam steps on random 4-digit sequences.<br>Accuracy on 500 random test sequences: <b>${(this.acc * 100).toFixed(1)}%</b>`;
+    this.chart.draw(this.model.lossHist); $('s3-loss').textContent = fmt(this.model.lossHist[this.model.lossHist.length - 1], 4);
+    if (this.visibleNow && !Timeline.running) Timeline.showIdle();
+  }
+  updateStats() { this.chart.draw(this.model.lossHist); }
+  status() { return this.trained ? `Scene 3 · input ${this.src.join(' ')} · stage ${Math.min(this.si + 1, 17)}/17` : `Scene 3 · training… step ${this.model.step}`; }
+  setInput(src) { this.src = src; if (Timeline.scene === this) Timeline.discard(); this.si = 0; this.hideAll(); this.renderResult(); Timeline.showIdle(); }
+  renderResult() {
+    const want = this.src.slice().reverse();
+    const out = this.out || [];
+    const got = out.filter(t => t !== EOS);
+    let html = `input&nbsp;&nbsp;<b>${this.src.join(' ')}</b><br>target&nbsp;${want.join(' ')}<br>output&nbsp;<b>${out.map(tokName).join(' ') || '…'}</b>`;
+    if (this.si >= 16 && out.length) html += got.join() === want.join() && out[out.length - 1] === EOS ? ' <span style="color:#7dffb0">✓ correct</span>' : ' <span style="color:#ff8a9a">✗</span>';
+    $('s3-result').innerHTML = html;
+  }
+  reset() { this.setInput(this.src); this.focusOverview(); }
+  focusOverview() { const v = this.view(); Rig.fly(v.pos, v.target, 1.2, 0.05); }
+
+  // Run the real encoder (no gradient tape) and keep every intermediate value.
+  startRun() {
+    this.encTr = {}; this.memMat = this.model.encode(this.src, this.encTr);
+    this.prefix = [BOS]; this.out = []; this.si = 0; this.hideAll(); this.renderResult();
+  }
+  decStep() { this.decTr = {}; this.model.decode(this.prefix, this.memMat, this.decTr); }
+
+  buildStep() {
+    if (!this.trained) return [];
+    if (this.si >= 17) { this.src = this.src.map(() => Math.floor(Math.random() * 10)); $('s3-input').value = this.src.join(' '); this.si = 0; }
+    if (this.si === 0) this.startRun();
+    const st = TF_STAGES[this.si], ph = st.make(this);
+    ph.label = `Stage ${st.n} · ${st.label}`; ph.title = ph.title || st.label;
+    const s0 = ph.start;
+    ph.start = () => { if (st.focus) this.focus(st.focus(this), st.off); s0 && s0(); };
+    const e0 = ph.end;
+    ph.end = () => { e0 && e0(); this.si = ph.next ?? this.si + 1; this.renderResult(); };
+    return [ph];
+  }
+  idle() {
+    if (!this.trained) return { phase: 'Training', title: 'Training a tiny Transformer…', html:
+      `Before we can look inside, the model has to learn its task: <b>reverse 4 digits</b> ("1 2 3 4" → "4 3 2 1"). ` +
+      `It is training right now, in your browser, with real backpropagation through every attention and feed-forward layer (step ${this.model.step}, accuracy so far ${(this.acc * 100).toFixed(0)}%). ` +
+      `It has d_model = 16, 2 attention heads, 1 encoder layer and 1 decoder layer: about ${this.model.params.reduce((s, p) => s + p.d.length, 0).toLocaleString()} numbers in total. This takes a few seconds.` };
+    if (this.si >= 17) return { phase: 'Done', title: 'Sequence reversed', html: `The decoder produced <b>${this.out.map(tokName).join(' ')}</b> for input <b>${this.src.join(' ')}</b>. ` +
+      `Every number you saw came from the trained model. Press <b>Step</b> or <b>Play</b> to run another random sequence, or type your own digits on the left and press Run.` };
+    if (this.si > 0) return { phase: 'Paused', title: TF_STAGES[this.si].label, html: `Press <b>Step</b> (→) for the next stage: <b>${TF_STAGES[this.si].label}</b>.` };
+    return { phase: 'Ready', title: 'Inside a Transformer', html:
+      `The model is trained (accuracy <b>${(this.acc * 100).toFixed(1)}%</b> on 500 random test sequences). Now we follow one input, <b>${this.src.join(' ')}</b>, through every stage. ` +
+      `The top row is the <b>encoder</b>, which reads the whole input at once. The bottom row is the <b>decoder</b>, which writes the answer one token at a time. ` +
+      `Each token is a <b>column of 16 spheres</b>: its vector. Press <b>Step</b> to advance one stage, or <b>Play</b> to watch it all.` };
+  }
+}
+
+// The stages of Scene 3. Each make() returns one timeline phase.
+const pulseCols = (sc, A, B, n, opt = {}) => { for (let c = 0; c < n; c++) for (const j of [1, 5, 10, 14]) sc.pulses.emit(A.P(c, j), B.P(c, j), { dur: 0.6, size: 0.045, delay: c * 0.06, ...opt }); };
+const TF_STAGES = [
+  { n: 1, label: 'Tokens → embedding vectors', focus: s => V3(1.8, s.EY - 0.3, 0), off: V3(0, 0.4, 9.5),
+    make: s => ({ dur: 2.0, kind: 'fwd',
+      text: () => `Computers need numbers, so each input token is replaced by a <b>vector</b>: a column of 16 numbers looked up in a <b>learned embedding table</b>. ` +
+        `Digits that the model treats similarly end up with similar columns. Each sphere is one number: <span class="pos">orange</span> positive, <span class="neg">blue</span> negative, brightness = size. ` +
+        `Hover any sphere to read its exact value.`,
+      start: () => { const tr = s.encTr, toks = s.src.map(tokName); s.inChips.forEach((it, c) => { it.el.textContent = toks[c]; it.el.className = 'lbl chip hot'; }); s.sh.emb.setData(tr.emb, 4, toks, -1); s.sh.emb.show();
+        for (let c = 0; c < 4; c++) s.pulses.emit(V3(s.sh.emb.cx(c), s.EY - 2.0, 0), s.sh.emb.P(c, 15), { dur: 0.5, delay: c * 0.25, size: 0.08 }); },
+      update: p => s.sh.emb.setData(s.encTr.emb, 4, s.src.map(tokName), Math.floor(p * 5) - 1),
+      end: () => { s.sh.emb.setData(s.encTr.emb, 4, s.src.map(tokName)); s.inChips.forEach(it => it.el.className = 'lbl chip'); } }) },
+  { n: 2, label: 'Positional encoding', focus: s => V3(3.6, s.EY, 0), off: V3(0, 0.4, 9.5),
+    make: s => ({ dur: 1.8,
+      text: () => `Attention by itself has no sense of order: "1 2 3 4" and "4 3 2 1" would look like the same bag of tokens. So we add a <b>position signal</b>. ` +
+        `This one is a <b>fixed formula, not learned</b>: sine and cosine waves of different frequencies. Look down a column: the top rows change fast from position to position, the bottom rows slowly. ` +
+        `Every position gets its own unique pattern.`,
+      start: () => { s.sh.pe.setData(s.encTr.pe, 4, ['pos 0', 'pos 1', 'pos 2', 'pos 3']); s.sh.pe.show(); } }) },
+  { n: 3, label: 'Add: meaning + position', focus: s => V3(3.6, s.EY, 0), off: V3(0, 0.4, 12),
+    make: s => ({ dur: 1.6, kind: 'fwd',
+      text: () => `The two sheets are simply <b>added</b>, number by number. Each column now carries both <i>which digit</i> and <i>where it sits</i>. ` +
+        `This sheet X is the input to the encoder layer.`,
+      start: () => { s.sh.x.setData(s.encTr.x, 4, s.src.map(tokName)); s.sh.x.show(); pulseCols(s, s.sh.emb, s.sh.x, 4); pulseCols(s, s.sh.pe, s.sh.x, 4, { delay: 0.2 }); } }) },
+  { n: 4, label: 'Self-attention: Q, K, V projections', focus: s => V3(14.4, s.EY, 0), off: V3(0, 0.4, 11),
+    make: s => ({ dur: 2.0, kind: 'fwd',
+      text: () => `Self-attention lets every token gather information from every other token. Each token's vector is multiplied by three learned matrices to make three new vectors: ` +
+        `a <span class="q">Query</span> ("what am I looking for?"), a <span class="k">Key</span> ("what do I contain?") and a <span class="v">Value</span> ("what will I pass on if you pick me?"). ` +
+        `With 2 heads, the 16 numbers are split in half: rows 0–7 belong to <span class="h1">head 1</span>, rows 8–15 to <span class="h2">head 2</span>.`,
+      start: () => { const t = s.encTr.sa, toks = s.src.map(tokName);
+        s.sh.q.setData(t.Q, 4, toks); s.sh.k.setData(t.K, 4, toks); s.sh.v.setData(t.V, 4, toks); [s.sh.q, s.sh.k, s.sh.v].forEach((sh, i) => { sh.show(); pulseCols(s, s.sh.x, sh, 4, { delay: i * 0.25, dur: 0.8 }); }); } }) },
+  { n: 5, label: 'Attention scores: Q·Kᵀ', focus: s => V3(22.2, s.EY, 0), off: V3(3.5, 2.5, 8.5),
+    make: s => ({ dur: 2.0,
+      text: () => { const h = s.encTr.sa.heads[0]; let bi = 0; for (let j = 1; j < 4; j++) if (h.S[3 * 4 + j] > h.S[3 * 4 + bi]) bi = j;
+        return `For every pair of tokens we take the <b>dot product</b> of the query of one with the key of the other, divided by √8. A high score means "this key matches what I'm looking for". ` +
+        `Each grid has a row per query token and a column per key token, one grid per head. Taller, brighter boxes = higher scores. ` +
+        `Example: in head 1, the last token (${tokName(s.src[3])}) scores highest with token "${tokName(s.src[bi])}" (score ${fmt(h.S[12 + bi], 2)}).`; },
+      start: () => { const toks = s.src.map(tokName); s.eg.forEach((g, h) => { const hd = s.encTr.sa.heads[h]; g.t = 0; g.setData(hd.S, hd.A, 4, 4, toks, toks, false); g.show();
+          for (let c = 0; c < 4; c++) { s.pulses.emit(s.sh.q.P(c, h * 8 + 3), g.pos(c, 0), { dur: 0.8, color: COL.q, size: 0.05 }); s.pulses.emit(s.sh.k.P(c, h * 8 + 3), g.pos(0, c), { dur: 0.8, delay: 0.15, color: COL.k, size: 0.05 }); } }); } }) },
+  { n: 6, label: 'Softmax: scores → weights', focus: s => V3(22.2, s.EY, 0), off: V3(3.5, 2.5, 8.5),
+    make: s => ({ dur: 2.0,
+      text: () => `Raw scores can be any size, so each row goes through <b>softmax</b>: exponentiate, then divide by the row total. Now every row is a set of <b>weights that sum to 1</b>: ` +
+        `how much each query token will listen to each key token. Watch the boxes morph from raw scores into probabilities (colored by head). Hover a cell to see both numbers.`,
+      update: p => s.eg.forEach(g => g.morph(ease(p))), end: () => s.eg.forEach(g => g.morph(1)) }) },
+  { n: 7, label: 'Attention as arcs', focus: s => V3(26.5, s.EY, 0), off: V3(0, 0.8, 8),
+    make: s => ({ dur: 2.2,
+      text: () => `The same weights, drawn as <b>arcs</b> between tokens: <span class="h1">head 1 above</span>, <span class="h2">head 2 below</span>. A thicker, brighter arc means more attention. ` +
+        `Pulses travel from the token being looked at toward the token doing the looking: information is being copied. ` +
+        `The two heads have learned <b>different</b> patterns, which is the point of having several heads.`,
+      start: () => { const toks = s.src.map(tokName); s.ea.setData(s.encTr.sa.heads, 4, 4, toks, toks, false); s.ea.show(); s.ea.emit(s.pulses, 0.9); } }) },
+  { n: 8, label: 'Multi-head: weighted sums, concat, W_O', focus: s => V3(32.2, s.EY, 0), off: V3(0, 0.4, 10),
+    make: s => ({ dur: 2.0, kind: 'fwd',
+      text: () => `Each head now builds a new vector for every token: the <b>attention-weighted average</b> of that head's <span class="v">value</span> vectors. ` +
+        `The two 8-number head outputs are <b>concatenated</b> back into 16 numbers (colored bands), then multiplied by one more learned matrix W_O, which lets the heads' findings mix.`,
+      start: () => { const t = s.encTr.sa, toks = s.src.map(tokName); s.sh.cat.setData(t.concat, 4, toks); s.sh.ao.setData(t.out, 4, toks); s.sh.cat.show(); pulseCols(s, s.sh.v, s.sh.cat, 4, { dur: 0.9, color: COL.v }); },
+      update: p => { if (p > 0.5 && !s.sh.ao.group.visible) { s.sh.ao.show(); pulseCols(s, s.sh.cat, s.sh.ao, 4, { dur: 0.5 }); } } }) },
+  { n: 9, label: 'Add & LayerNorm', focus: s => V3(35.5, s.EY, 0), off: V3(0, 0.4, 9),
+    make: s => ({ dur: 1.6,
+      text: () => `Two tricks that make deep stacks trainable. <b>Residual connection</b>: add the layer's input X back to its output, so information (and gradients) can skip straight through. ` +
+        `<b>LayerNorm</b>: rescale each token's 16 numbers to mean 0 and spread 1 (then apply a learned scale and shift), keeping values in a healthy range.`,
+      start: () => { s.sh.n1.setData(s.encTr.ln1, 4, s.src.map(tokName)); s.sh.n1.show(); pulseCols(s, s.sh.ao, s.sh.n1, 4, { dur: 0.5 });
+        for (let c = 0; c < 4; c++) s.pulses.emit(s.sh.x.P(c, 0), s.sh.n1.P(c, 0), { ctrl: V3((s.sh.x.cx(c) + s.sh.n1.cx(c)) / 2, s.EY + 4.5, 0), dur: 1.0, size: 0.06 }); } }) },
+  { n: 10, label: 'Feed-forward network', focus: s => V3(43.9, s.EY, 0), off: V3(0, 0.3, 12.5),
+    make: s => { let lastTok = -1; const show = c => {
+        const t = s.encTr.ff, in16 = t.in.subarray(c * 16, c * 16 + 16), h = t.H.subarray(c * 32, c * 32 + 32), o = t.out.subarray(c * 16, c * 16 + 16);
+        s.ffTok = c; s.ffActs = [in16, h, o];
+        [in16, h, o].forEach((arr, l) => { let mx = 0.3; arr.forEach(v => mx = Math.max(mx, Math.abs(v))); arr.forEach((v, i) => s.ffn.setNode(l, i, v, mx)); });
+        s.ffn.nodes.commit(); s.ffnTokLbl.el.textContent = `token ${tokName(s.src[c])} (position ${c})`;
+        for (let i = 0; i < 16; i++) s.pulses.emit(s.sh.n1.P(c, i), s.ffn.P(0, i), { dur: 0.25, size: 0.03 });
+        const W1 = s.model.enc.ff.W1.d, W2 = s.model.enc.ff.W2.d, E = [];
+        for (let i = 0; i < 16; i++) for (let j = 0; j < 32; j++) E.push([Math.abs(in16[i] * W1[i * 32 + j]), 0, i, j]);
+        for (let i = 0; i < 32; i++) for (let j = 0; j < 16; j++) E.push([Math.abs(h[i] * W2[i * 16 + j]), 1, i, j]);
+        E.sort((a, b) => b[0] - a[0]).slice(0, 70).forEach(([, l, i, j]) => s.pulses.emit(s.ffn.P(l, i), s.ffn.P(l + 1, j), { delay: 0.25 + l * 0.25, dur: 0.25, size: 0.035 }));
+      };
+      return { dur: 3.2, kind: 'fwd',
+        text: () => `Attention mixes information <i>between</i> tokens; the <b>feed-forward network</b> then processes each token <i>on its own</i>. ` +
+          `It is exactly the kind of network from Scene 1: weighted sums and an activation (ReLU), here 16 → 32 → 16 neurons. The same weights are reused for every token. ` +
+          `We run it on each of the 4 tokens in turn (currently token <b>${tokName(s.src[s.ffTok ?? 0])}</b>). Click a neuron to highlight its connections.`,
+        start: () => { const W = [s.model.enc.ff.W1.d, s.model.enc.ff.W2.d]; s.ffn.setWeights(W, layerNorms(W)); s.ffn.group.visible = true; },
+        update: p => { const c = Math.min(3, Math.floor(p * 4)); if (c !== lastTok) { lastTok = c; show(c); Timeline.showPhase(s.cur || {}); } } }; } },
+  { n: 11, label: 'Add & LayerNorm → encoder memory', focus: s => V3(48, s.EY, 0), off: V3(0, 0.4, 10),
+    make: s => ({ dur: 1.6,
+      text: () => `Another residual + LayerNorm, and the encoder is done. Real models stack this block 6–100+ times; ours uses 1. ` +
+        `These 4 columns are the <b>memory</b>: a context-aware description of the whole input. Each column now knows about its own digit <i>and</i> the others. ` +
+        `Next, the decoder will write the answer while consulting this memory.`,
+      start: () => { s.sh.mem.setData(s.encTr.mem, 4, s.src.map(tokName)); s.sh.mem.show();
+        for (let c = 0; c < 4; c++) for (const j of [2, 8, 13]) s.pulses.emit(s.ffn.P(2, j), s.sh.mem.P(c, j), { dur: 0.6, delay: c * 0.08, size: 0.04 }); } }) },
+  // ---- decoder (repeats once per generated token) ----
+  { n: 12, label: 'Decoder input', focus: s => V3(1.5, s.DY, 0), off: V3(0, 0.4, 10),
+    make: s => ({ dur: s.out.length ? 1.0 : 1.8, kind: 'fwd',
+      text: () => s.out.length ? `The decoder runs again with the new token appended: input is now <b>${s.prefix.map(tokName).join(' ')}</b>. It always predicts the token that comes after the last one.` :
+        `The decoder writes the output <b>one token at a time</b>. It starts with only a special start token <b>&lt;s&gt;</b>. ` +
+        `Its tokens get the same embedding + positional encoding treatment. After each prediction the new token is appended and the decoder runs again.`,
+      start: () => { s.decStep(); const toks = s.prefix.map(tokName), n = toks.length;
+        s.sh.dx.setData(s.decTr.x, n, toks); s.sh.dx.show(); s.decChips.forEach((it, c) => { it.hidden = c >= n; if (c < n) { it.el.textContent = toks[c]; it.el.className = 'lbl chip' + (c === n - 1 ? ' hot' : ''); } });
+        s.pulses.emit(V3(s.sh.dx.cx(n - 1), s.DY - 2.0, 0), s.sh.dx.P(n - 1, 15), { dur: 0.5, size: 0.08 });
+        [...s.dg, ...s.cg].forEach(g => g.show(false)); [s.da, s.ca, s.bars].forEach(o => o.show(false)); ['dn1', 'dn2', 'dn3'].forEach(k => s.sh[k].show(false)); s.bus.mesh.visible = false; } }) },
+  { n: 13, label: 'Masked self-attention', focus: s => V3(7.5, s.DY, 0), off: V3(2.5, 2.2, 11),
+    make: s => ({ dur: s.out.length ? 1.6 : 3.0,
+      text: () => `The decoder's tokens attend to each other, but with a <b>causal mask</b>: a token may only look at itself and tokens <b>before</b> it. ` +
+        `The upper-right cells (the future) are blacked out: their scores are set to −∞ before softmax, so their weight is exactly 0. ` +
+        `This matters in training, where the full answer is fed in at once: without the mask, the model could just peek at the token it is supposed to predict. Arcs only ever point backward.`,
+      start: () => { const toks = s.prefix.map(tokName), n = toks.length, t = s.decTr.sa;
+        s.dg.forEach((g, h) => { g.t = 0; g.setData(t.heads[h].S, t.heads[h].A, n, n, toks, toks, true); g.show(); });
+        s.da.setData(t.heads, n, n, toks, toks, true); },
+      update: p => { s.dg.forEach(g => g.morph(ease(clamp(p * 2, 0, 1)))); if (p > 0.5 && !s.da.group.visible) { s.da.show(); s.da.emit(s.pulses, 0.6); } if (p > 0.85 && !s.sh.dn1.group.visible) { s.sh.dn1.setData(s.decTr.ln1, s.prefix.length, s.prefix.map(tokName)); s.sh.dn1.show(); } },
+      end: () => { s.dg.forEach(g => g.morph(1)); s.da.show(); s.sh.dn1.setData(s.decTr.ln1, s.prefix.length, s.prefix.map(tokName)); s.sh.dn1.show(); } }) },
+  { n: 14, label: 'Cross-attention to the encoder', focus: s => V3(20.5, s.DY + 0.4, 0), off: V3(2.5, 3, 12.5),
+    make: s => ({ dur: s.out.length ? 1.8 : 3.2,
+      text: () => { const n = s.prefix.length, A = s.decTr.ca.heads[0].A; let best = 0; for (let j = 1; j < 4; j++) if (A[(n - 1) * 4 + j] > A[(n - 1) * 4 + best]) best = j;
+        return `<b>Cross-attention</b> is how the decoder reads the input. Queries come from the <b>decoder</b>, but keys and values come from the encoder's <b>memory</b> (purple path). ` +
+          `To reverse a sequence, output position ${n - 1} needs input position ${3 - (n - 1) < 0 ? '—' : 3 - (n - 1)}. ` +
+          `Look at the arcs: the newest decoder token puts ${(A[(n - 1) * 4 + best] * 100).toFixed(0)}% of head 1's attention on memory position ${best} (digit <b>${tokName(s.src[best])}</b>). The model learned that "look backward through the input" rule by itself.`; },
+      start: () => { const toks = s.prefix.map(tokName), n = toks.length, t = s.decTr.ca, mt = s.src.map(tokName);
+        s.cg.forEach((g, h) => { g.t = 1; g.setData(t.heads[h].S, t.heads[h].A, n, 4, toks, mt, false); g.show(); });
+        s.ca.setData(t.heads, n, 4, toks, mt, false); s.ca.show(); s.bus.mesh.visible = true;
+        for (let k = 0; k < 6; k++) s.pulses.emit(s.busA, s.busB, { ctrl: s.busC, dur: 0.9, delay: k * 0.12, color: COL.v, size: 0.07 });
+        s.ca.emit(s.pulses, 0.7, 0.9); },
+      update: p => { if (p > 0.85 && !s.sh.dn2.group.visible) { s.sh.dn2.setData(s.decTr.ln2, s.prefix.length, s.prefix.map(tokName)); s.sh.dn2.show(); } },
+      end: () => { s.sh.dn2.setData(s.decTr.ln2, s.prefix.length, s.prefix.map(tokName)); s.sh.dn2.show(); } }) },
+  { n: 15, label: 'Feed-forward + Add & Norm', focus: s => V3(29.4, s.DY, 0), off: V3(0, 0.4, 10),
+    make: s => ({ dur: s.out.length ? 0.8 : 1.4, kind: 'fwd',
+      text: () => `As in the encoder, each decoder token passes through its own feed-forward network (16 → 32 → 16, ReLU), followed by residual + LayerNorm. ` +
+        `The last column now holds everything the model needs to choose the next token.`,
+      start: () => { s.sh.dn3.setData(s.decTr.ln3, s.prefix.length, s.prefix.map(tokName)); s.sh.dn3.show(); pulseCols(s, s.sh.dn2, s.sh.dn3, s.prefix.length, { dur: 0.5 }); } }) },
+  { n: 16, label: 'Output projection → softmax → next token', focus: s => V3(37, s.DY - 0.2, 0), off: V3(0, 0.6, 10.5),
+    make: s => { let probs, chosen, logits; const ph = { dur: s.out.length ? 1.4 : 2.2,
+      text: () => `The last decoder column is multiplied by an output matrix to get one score (<b>logit</b>) per vocabulary item, and softmax turns those into <b>probabilities</b>. ` +
+        `The model is ${(probs[chosen] * 100).toFixed(1)}% sure the next token is <b>${tokName(chosen)}</b>, so we pick it (greedy decoding) and append it. ` +
+        (chosen === EOS ? 'It chose <b>&lt;/s&gt;</b>, the end token, so generation stops.' : 'Then the whole decoder runs again with this token added.'),
+      start: () => { const V = s.model.V, n = s.prefix.length; logits = Array.from(s.decTr.logits.subarray((n - 1) * V, n * V)); probs = softmaxT(logits);
+        chosen = probs.indexOf(Math.max(...probs)); s.bars.show(); s.bars.set(probs, { grow: 0, logits });
+        for (const j of [2, 7, 12]) s.pulses.emit(s.sh.dn3.P(n - 1, j), V3(s.bars.x, s.bars.y, 0), { dur: 0.5, size: 0.05 });
+        s.outChips.forEach((it, i) => { it.hidden = i >= s.out.length; if (!it.hidden) { it.el.textContent = tokName(s.out[i]); it.el.className = 'lbl chip'; } }); },
+      update: p => s.bars.set(probs, { grow: ease(clamp(p * 1.6, 0, 1)), chosen: p > 0.7 ? chosen : -1, logits }),
+      end: () => { s.bars.set(probs, { chosen, logits }); s.out.push(chosen); s.prefix.push(chosen);
+        s.outChips.forEach((it, i) => { it.hidden = i >= s.out.length; if (!it.hidden) { it.el.textContent = tokName(s.out[i]); it.el.className = 'lbl chip' + (i === s.out.length - 1 ? ' hot' : ''); } });
+        ph.next = chosen === EOS || s.out.length >= 5 ? 16 : 11;
+        if (ph.next === 16) { const want = [...s.src.slice().reverse(), EOS], ok = want.join() === s.out.join(); s.outChips.forEach(it => it.el.className = 'lbl chip ' + (ok ? 'ok' : 'bad')); s._doneShown = true; } } };
+      return ph; } },
+  { n: 17, label: 'Result', focus: () => V3(24, -1.2, 0), off: V3(0, 0, 40),
+    make: s => { const want = [...s.src.slice().reverse(), EOS], ok = want.join() === s.out.join();
+      return { dur: 3.5,
+        text: () => `Input <b>${s.src.join(' ')}</b> → output <b>${s.out.map(tokName).join(' ')}</b> ${ok ? '<span style="color:#7dffb0">✓ correctly reversed</span>' : '<span style="color:#ff8a9a">✗ not quite</span>'}. ` +
+          `Recap: the <b>encoder</b> read all digits at once and used self-attention to build context-aware vectors; the <b>decoder</b> generated one token at a time, using a causal mask on its own tokens and <b>cross-attention</b> to find the right input digit. ` +
+          `${Timeline.playing ? 'Next: a new random sequence.' : 'Press Step for a new random sequence, or type your own.'}` }; } },
+];
+
+// =============================================================================
+// SCENE 4 — Decoder-only (GPT-style) character model
+// =============================================================================
+const showChar = c => (c === ' ' ? '␣' : c === '\n' ? '↵' : c);
+const escHTML = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+class GPTScene extends BaseScene {
+  constructor() {
+    super(3, 'Decoder-only Transformer · GPT-style', V3(450, 0, 0));
+    Object.assign(this, { training: false, temp: 0.8, layerSel: 1, prompt: 'twinkle, ', query: null, seed: 11, compare: false, maxSteps: 4000 });
+    this.model = new TinyGPT({ seed: this.seed }); this.rng = new RNG(1234);
+    this.text = this.prompt; this.genStart = this.text.length; this.lastNew = -1;
+    const C = this.model.ctx, sp = 0.85; this.sp = sp;
+    this.sheet = new Sheet(this, { name: 'Hidden state after block 2 (one column per character)', sub: 'the residual stream, 16 numbers per position', x: 0, y: -0.55, cols: C, rows: 16, colSp: sp, rowSp: 0.17, r: 0.065,
+      desc: 'Output of the selected Transformer block for this position.' });
+    this.arcs = new ArcView(this, { x: 0, y: -3.4, maxTok: C, sp, fixedN: C, bends: [V3(0, -1, 0.5), V3(0, -1, -0.5)], base: 0.25, slope: 0.2, chipCls: 'chip',
+      chipHover: i => this.chipInfo(i) });
+    this.label('context window (last 16 characters)', V3(0, -4.25, 0), 'sub', { maxDist: 60 });
+    this.grids = [0, 1].map(h => new ScoreGrid(this, { name: `Block ${this.layerSel + 1} · head ${h + 1} attention (causal)`, x: 11.4 + h * 5.6, y: -0.55, maxN: C, maxM: C, cell: 0.3, head: h }));
+    this.label('rows = query (reading) position · columns = key (being read) · black = masked future', V3(14.2, -3.6, 0), 'sub', { maxDist: 60 });
+    this.bars = new ProbBars(this, { name: 'Next-character probabilities', x: 0, y: 2.35, vocab: this.model.chars.map(showChar), sp: 0.5, maxH: 2.4 });
+    this.chart = new LineChart($('s4-chart'), { color: '#7cf0ff' });
+    this.buildCompare();
+    this.renderText(); this.refreshVisual(); this.updateStats();
+  }
+  view() { return this.compare ? { pos: this.w(V3(41.5, 0.3, 24)), target: this.w(V3(41.5, -0.2, 0)) } : { pos: this.w(V3(4.5, 0.8, 21)), target: this.w(V3(4.5, -0.3, 0)) }; }
+  ctxStr() { return this.text.slice(-this.model.ctx); }
+  // ----- compare view: encoder-decoder vs decoder-only, as block diagrams -----
+  buildCompare() {
+    const g = new THREE.Group(); g.position.set(40, 0, 0); g.visible = false; this.group.add(g); this.cmp = g;
+    const cAttn = new THREE.Color(0.2, 0.82, 1), cFF = new THREE.Color(1, 0.55, 0.2), cNorm = new THREE.Color(0.5, 0.56, 0.72), cEmb = new THREE.Color(0.35, 0.9, 0.55), cOut = new THREE.Color(0.75, 0.55, 1);
+    const block = (x, y, text, color, removed = false, w = 3.5) => {
+      const m = new THREE.Mesh(GEO.box, new THREE.MeshBasicMaterial({ color: removed ? new THREE.Color(0.22, 0.03, 0.07) : color.clone().multiplyScalar(0.22) }));
+      m.scale.set(w, 0.56, 0.6); m.position.set(x, y, 0); g.add(m);
+      const e = new THREE.LineSegments(new THREE.EdgesGeometry(GEO.box), new THREE.LineBasicMaterial({ color: removed ? 0xff3355 : color }));
+      e.scale.copy(m.scale); e.position.copy(m.position); g.add(e);
+      this.label(text, V3(40 + x, y, 0.35), removed ? 'title' : 'title', { owner: g, maxDist: 60 }).el.style.color = removed ? '#ff9aab' : '';
+    };
+    const ys = k => -3.4 + k * 0.78;
+    [['Input embedding + PE', cEmb], ['Self-attention', cAttn], ['Add & Norm', cNorm], ['Feed-forward', cFF], ['Add & Norm', cNorm]].forEach(([t, c], k) => block(-6.4, ys(k), t, c, true));
+    [['Output embedding + PE', cEmb, 0], ['Masked self-attention', cAttn, 0], ['Add & Norm', cNorm, 0], ['Cross-attention', new THREE.Color(0.7, 0.5, 1), 1], ['Add & Norm', cNorm, 1],
+      ['Feed-forward', cFF, 0], ['Add & Norm', cNorm, 0], ['Linear + softmax', cOut, 0]].forEach(([t, c, r], k) => block(-2.2, ys(k), t, c, !!r));
+    [['Token + position embedding', cEmb], ['LayerNorm', cNorm], ['Masked self-attention', cAttn], ['+ residual', cNorm], ['LayerNorm', cNorm], ['Feed-forward', cFF], ['+ residual', cNorm],
+      ['Final LayerNorm', cNorm], ['Linear + softmax', cOut]].forEach(([t, c], k) => block(6.2, ys(k), t, c, false, 3.9));
+    const link = new LineSet(g, 20); { const a = V3(-6.4, ys(4) + 0.3, 0), c = V3(-4.3, ys(6), 0), b = V3(-3.95, ys(3), 0); let prev = a; for (let s = 1; s <= 20; s++) { const p = bezier(a, c, b, s / 20); link.seg(s - 1, prev, p, 0.02); link.color(s - 1, new THREE.Color(1, 0.2, 0.33), 0.8); prev = p; } link.commit(); }
+    const brk = new LineSet(g, 3); brk.seg(0, V3(8.5, ys(1) - 0.3, 0), V3(8.5, ys(6) + 0.3, 0), 0.02); brk.seg(1, V3(8.2, ys(1) - 0.3, 0), V3(8.5, ys(1) - 0.3, 0), 0.02); brk.seg(2, V3(8.2, ys(6) + 0.3, 0), V3(8.5, ys(6) + 0.3, 0), 0.02);
+    [0, 1, 2].forEach(i => brk.color(i, COL.white, 0.6)); brk.commit();
+    const L = (t, x, y, cls) => this.label(t, V3(40 + x, y, 0.3), cls, { owner: g, maxDist: 60 });
+    L('Encoder–decoder Transformer (Scene 3)', -4.3, 3.4, 'big'); L('Decoder-only Transformer (GPT, this scene)', 6.2, 3.4, 'big');
+    L('ENCODER', -7.0, ys(5) - 0.1, 'title'); L('removed', -5.4, ys(5) - 0.1, 'tag removed');
+    L('removed', -2.2 + 2.55, ys(3), 'tag removed'); L('removed', -2.2 + 2.55, ys(4), 'tag removed');
+    L('× 2 blocks here', 9.7, ys(3.5) + 0.2, 'title'); L('GPT-3: × 96, d_model 12,288', 9.7, ys(3.5) - 0.2, 'sub');
+    L('delete the encoder and cross-attention →', 2.0, -4.45, 'title');
+    L('(no input sequence to read; the model only continues its own text)', 2.0, -4.95, 'sub');
+  }
+  setCompare(on) {
+    this.compare = on; this.cmp.visible = on;
+    const v = this.view(); Rig.fly(v.pos, v.target, 1.3, 0.06);
+    Timeline.showIdle();
+  }
+  // ----- generation helpers (all real forward passes) -----
+  forwardCtx() {
+    const ctx = this.ctxStr(), ids = this.model.encode(ctx), tr = {};
+    this.model.forward(ids, tr); this.tr = tr; this.ids = ids; this.toks = [...ctx].map(showChar);
+    const n = ids.length, V = this.model.V; this.logits = Array.from(tr.logits.subarray((n - 1) * V, n * V));
+    return tr;
+  }
+  sample(probs, r) { const order = [...probs.keys()].sort((a, b) => probs[b] - probs[a]); let cum = 0; for (const k of order) { cum += probs[k]; if (cum >= r) return { k, order }; } return { k: order[order.length - 1], order }; }
+  refreshVisual(full = true) {
+    const tr = this.forwardCtx(), n = this.ids.length, lt = tr.layers[this.layerSel];
+    this.sheet.setData(lt.x, n, this.toks); this.sheet.show();
+    this.grids.forEach((g, h) => { g.t = 1; g.setData(lt.sa.heads[h].S, lt.sa.heads[h].A, n, n, this.toks, this.toks, true); g.show(); });
+    const q = this.query ?? n - 1;
+    this.arcs.shift = 0; this.arcs.setData(lt.sa.heads, n, n, this.toks, this.toks, true, Math.min(q, n - 1)); this.arcs.show();
+    this.markChips(Math.min(q, n - 1));
+    if (full) { this.probs = softmaxT(this.logits, this.temp); this.bars.set(this.probs, { logits: this.logits, T: this.temp }); this.bars.show(); }
+  }
+  markChips(q) { this.arcs.qChips.forEach((it, i) => it.el.className = 'lbl chip' + (i === q ? ' query' : '')); }
+  chipInfo(i) {
+    if (!this.tr || i >= this.ids.length) return null;
+    const lt = this.tr.layers[this.layerSel], n = this.ids.length;
+    this.query = i; this.arcs.setData(lt.sa.heads, n, n, this.toks, this.toks, true, i); this.markChips(i);
+    const top = h => { const A = lt.sa.heads[h].A; return [...Array(i + 1).keys()].sort((a, b) => A[i * n + b] - A[i * n + a]).slice(0, 3).map(j => `"${this.toks[j]}"@${j} ${(A[i * n + j] * 100).toFixed(0)}%`).join(', '); };
+    return `<b>Character "${this.toks[i]}"</b> at position ${i}<br>Block ${this.layerSel + 1} attention (may only look back):<br><span style="color:var(--h1)">head 1:</span> ${top(0)}<br><span style="color:var(--h2)">head 2:</span> ${top(1)}`;
+  }
+  append(ch) { this.text += ch; this.lastNew = this.text.length - 1; if (this.text.length > 1500) { const cut = this.text.length - 1200; this.text = this.text.slice(cut); this.genStart = Math.max(0, this.genStart - cut); this.lastNew -= cut; } this.renderText(); }
+  renderText() {
+    const t = this.text, cs = Math.max(0, t.length - this.model.ctx);
+    let ctx = '';
+    for (let i = cs; i < t.length; i++) ctx += i === this.lastNew ? `<span class="new">${escHTML(t[i])}</span>` : escHTML(t[i]);
+    const el = $('s4-text'); el.innerHTML = `${escHTML(t.slice(0, cs))}<span class="ctx">${ctx}</span>`; el.scrollTop = el.scrollHeight;
+  }
+  setPrompt(p) {
+    const clean = [...p.toLowerCase()].filter(c => c in this.model.stoi).join('') || 't';
+    this.prompt = clean; this.text = clean; this.genStart = clean.length; this.lastNew = -1; this.query = null;
+    if (Timeline.scene === this) Timeline.discard();
+    this.renderText(); this.refreshVisual();
+  }
+  reset() { this.setPrompt(this.prompt); }
+  reinit() { this.seed++; this.model = new TinyGPT({ seed: this.seed }); this.training = false; this.syncTrainBtn(); this.setPrompt(this.prompt); this.updateStats(); }
+  // ----- training (runs in time slices alongside rendering) -----
+  setTraining(on) { this.training = on; this.syncTrainBtn(); if (on && Timeline.scene === this && !Timeline.running) Timeline.showIdle(); }
+  syncTrainBtn() { const b = $('s4-train'); b.textContent = this.training ? '❚❚ Stop training' : '▶ Train'; b.classList.toggle('on', this.training); }
+  background(isActive) {
+    if (!this.training) return;
+    const t0 = performance.now(), lim = isActive ? 14 : 4;
+    while (performance.now() - t0 < lim) { this.model.trainStep(); if (this.model.step >= this.maxSteps) { this.setTraining(false); break; } }
+    this._bf = (this._bf || 0) + 1;
+    if (isActive && this._bf % 6 === 0) { this.updateStats(); if (!Timeline.running) { this.refreshVisual(); Timeline.showIdle(); } }
+  }
+  updateStats() {
+    const m = this.model, l = m.lossHist.length ? m.lossHist[m.lossHist.length - 1] : NaN;
+    const sm = m.lossHist.slice(-20), avg = sm.length ? sm.reduce((a, b) => a + b, 0) / sm.length : NaN;
+    $('s4-stat').innerHTML = `training step <b>${m.step}</b>${m.step ? ` · loss <b>${fmt(avg, 3)}</b>` : ' · untrained (random weights)'}<br><span style="color:var(--faint)">${m.params.reduce((s, p) => s + p.d.length, 0).toLocaleString()} parameters · vocab ${m.V} chars · ${m.nLayers} blocks · 2 heads · d=16</span>`;
+    $('s4-loss').textContent = m.step ? fmt(avg, 3) : '';
+    this.chart.draw(m.lossHist, `uniform guess = ${fmt(Math.log(m.V), 2)}`);
+  }
+  status() { return `Scene 4 · ${this.training ? 'training' : 'model'} step ${this.model.step} · T=${fmt(this.temp, 2)}`; }
+  setTemp(T) {
+    this.temp = T;
+    if (this.logits) { this.probs = softmaxT(this.logits, T); this.bars.set(this.probs, { logits: this.logits, T, chosen: this.bars.chosen }); }
+  }
+  // ----- one generation step, animated -----
+  buildStep() {
+    const C = this.model.ctx; let tr, n, lt, probs, r, pick;
+    const full = this.text.length >= C;
+    return [
+      { label: 'Read the context window', kind: 'fwd', dur: 0.9, title: 'Step 1 · the context window',
+        text: () => `The model sees only the last <b>${C} characters</b> (highlighted in the text panel): "${escHTML(this.ctxStr()).replace(/\n/g, '↵')}". ` +
+          `Each character becomes a vector (token embedding + a <b>learned</b> position embedding) and flows up through ${this.model.nLayers} Transformer blocks. ` +
+          `The sheet shows the result: one column of 16 numbers per position. This is all a GPT is: the same next-token machine, run again and again.`,
+        start: () => { this.query = null; tr = this.forwardCtx(); n = this.ids.length; lt = tr.layers[this.layerSel];
+          this.arcs.shift = 0; this.arcs.setData(lt.sa.heads, n, n, this.toks, this.toks, true, n - 1); this.arcs.lines.hideAll(); this.arcs.lines.commit(); this.markChips(-1);
+          this.grids.forEach(g => g.show(false)); this.bars.set(this.bars.probs, { grow: 0.25 });
+          this.sheet.setData(lt.x, n, this.toks, -1);
+          for (let c = 0; c < n; c++) this.pulses.emit(this.arcs.qPos(c).add(V3(0, 0.3, 0)), this.sheet.P(c, 15), { dur: 0.45, delay: c * 0.025, size: 0.06 }); },
+        update: p => this.sheet.setData(lt.x, n, this.toks, Math.floor(p * n * 1.3) - 1),
+        end: () => this.sheet.setData(lt.x, n, this.toks) },
+      { label: 'Causal self-attention', dur: 1.7, title: 'Step 2 · looking back (causal mask)',
+        text: () => { const A = lt.sa.heads[0].A; let best = 0; for (let j = 1; j < n; j++) if (A[(n - 1) * n + j] > A[(n - 1) * n + best]) best = j;
+          return `Every position attends to earlier positions, but <b>never to later ones</b>: the upper triangle of each grid is blacked out. ` +
+            `That <b>causal mask</b> is the defining feature of a decoder-only model. During training every position predicts its own next character in parallel, so without the mask each one could simply copy the answer from the right. ` +
+            `Arcs show what the newest character "${this.toks[n - 1]}" reads (block ${this.layerSel + 1}): head 1 looks hardest at "${this.toks[best]}" (${(A[(n - 1) * n + best] * 100).toFixed(0)}%). Hover any context character to see its own arcs.`; },
+        start: () => { this.grids.forEach((g, h) => { g.t = 0; g.setData(lt.sa.heads[h].S, lt.sa.heads[h].A, n, n, this.toks, this.toks, true); g.show(); }); this.markChips(n - 1); },
+        update: p => { this.grids.forEach(g => g.morph(ease(clamp(p * 2.2, 0, 1)))); if (p > 0.35 && !this._arcOn) { this._arcOn = true; this.arcs.drawArcs(); this.arcs.emit(this.pulses, 0.7); } },
+        end: () => { this._arcOn = false; this.grids.forEach(g => g.morph(1)); this.arcs.drawArcs(); } },
+      { label: 'Next-character probabilities', kind: 'fwd', dur: 1.2, title: 'Step 3 · a probability for every character',
+        text: () => { const top = [...probs.keys()].sort((a, b) => probs[b] - probs[a]).slice(0, 3);
+          return `The final vector of the <b>last position</b> is turned into ${this.model.V} scores (logits), one per character, and softmax makes them probabilities. ` +
+            `Top guesses: ${top.map(k => `<b>"${escHTML(showChar(this.model.chars[k]))}"</b> ${(probs[k] * 100).toFixed(1)}%`).join(', ')}. ` +
+            `<b>Temperature</b> T = ${fmt(this.temp, 2)} divides the logits before softmax: low T sharpens the bars (more predictable), high T flattens them (more random). Drag the slider and watch the bars change.`; },
+        start: () => { probs = softmaxT(this.logits, this.temp); this.probs = probs; this.bars.set(probs, { grow: 0, logits: this.logits, T: this.temp });
+          for (const j of [3, 8, 13]) this.pulses.emit(this.sheet.P(n - 1, j), V3(0, this.bars.y, 0), { dur: 0.5, size: 0.06 }); },
+        update: p => { probs = softmaxT(this.logits, this.temp); this.probs = probs; this.bars.set(probs, { grow: ease(p), logits: this.logits, T: this.temp }); } },
+      { label: 'Sampling', dur: 1.2, title: 'Step 4 · roll the dice',
+        text: () => `We don't always take the top bar; we <b>sample</b>. A random number r = <b>${fmt(r, 3)}</b> is drawn, and we walk through the bars from most to least likely, adding up probabilities until the total passes r. ` +
+          `Picked: <b>"${escHTML(showChar(this.model.chars[pick.k]))}"</b> (${(probs[pick.k] * 100).toFixed(1)}%). Sampling is why the same prompt can continue differently each time.`,
+        start: () => { probs = softmaxT(this.logits, this.temp); r = this.rng.next(); pick = this.sample(probs, r); },
+        update: p => { const target = r * ease(clamp(p * 1.25, 0, 1)); let cum = 0, hl = pick.order[0]; for (const k of pick.order) { hl = k; cum += probs[k]; if (cum >= target) break; } this.bars.set(probs, { hl, logits: this.logits, T: this.temp, chosen: p > 0.85 ? pick.k : -1 }); },
+        end: () => this.bars.set(probs, { chosen: pick.k, logits: this.logits, T: this.temp }) },
+      { label: 'Append & slide the window', kind: 'fwd', dur: 0.8, title: 'Step 5 · append and repeat',
+        text: () => `The chosen character is <b>appended</b> to the text${full ? ' and the window <b>slides</b> one step right, dropping the oldest character' : ''}. ` +
+          `Then everything repeats. That loop (predict, sample, append) is <b>autoregressive generation</b>, exactly how ChatGPT-style models write, one token at a time. ` +
+          `Modern LLMs use the same recipe with ~100 blocks instead of 2, vectors of 10,000+ numbers instead of 16, and trillions of training tokens instead of ${this.model.data.length} characters.`,
+        start: () => { this.append(this.model.chars[pick.k]); const ctx = this.ctxStr(); this.toks = [...ctx].map(showChar);
+          this.arcs.lines.hideAll(); this.arcs.lines.commit(); this.arcs.nq = this.toks.length; this.arcs.qToks = this.toks; this.arcs.shift = full ? this.sp : 0; this.arcs.layoutChips();
+          this.markChips(-1); const last = this.arcs.qChips[this.toks.length - 1]; if (last) last.el.className = 'lbl chip hot'; },
+        update: p => { if (full) { this.arcs.shift = this.sp * (1 - ease(p)); this.arcs.layoutChips(); } },
+        end: () => { this.arcs.shift = 0; this.refreshVisual(false); this.bars.set(probs, { chosen: pick.k, logits: this.logits, T: this.temp }); this.markChips(-1); } },
+    ];
+  }
+  turbo() {
+    const n = Math.max(1, Math.round(Timeline.speed));
+    for (let k = 0; k < n; k++) { this.forwardCtx(); const probs = softmaxT(this.logits, this.temp); this.append(this.model.chars[this.sample(probs, this.rng.next()).k]); }
+    this.refreshVisual();
+    Explain.set('Turbo generation', 'Generating quickly', `Sampling ${n} character${n > 1 ? 's' : ''} per frame at temperature ${fmt(this.temp, 2)}, each from a real forward pass over the last ${this.model.ctx} characters. ` +
+      (this.model.step < 300 ? 'The model is barely trained, so expect gibberish. Press ▶ Train and watch the text start to resemble the rhyme.' : 'Compare the output with the training text: a 16-number-wide model has memorised common words and line breaks.'));
+  }
+  idle() {
+    if (this.compare) return { phase: 'Compare', title: 'What was removed to make GPT', html:
+      `Left: the encoder–decoder from Scene 3. It needs an <b>input</b> sequence (the encoder reads it) and an output it writes while consulting that input via <b>cross-attention</b>. ` +
+      `Right: a decoder-only model. With no separate input to read, the <span style="color:#ff8a9a">encoder and cross-attention are deleted</span>. What remains is masked self-attention + feed-forward, stacked. ` +
+      `The prompt and the answer live in <b>one sequence</b>, so "reading the input" just means attending back to earlier tokens. GPT, Claude and Llama all use this layout, just much bigger.` };
+    const m = this.model;
+    if (this.training) return { phase: 'Training', title: 'Learning to predict the next character', html:
+      `Training on ${m.data.length} characters of a public-domain nursery rhyme (Jane Taylor, 1806). At every step 8 random 16-character windows are fed in, and <b>every position</b> is asked to predict the character after it. ` +
+      `The loss is cross-entropy: a uniform guess over ${m.V} characters scores ln ${m.V} = ${fmt(Math.log(m.V), 2)}; watch it fall. Step ${m.step}. ` +
+      `The bars and grids above are refreshed live from the model as it learns. You can press Play at any time to generate.` };
+    return { phase: 'Ready', title: 'A tiny GPT, trained in your browser', html:
+      `This is a <b>decoder-only Transformer</b>: ${m.nLayers} blocks, 2 heads, d_model 16, context of ${m.ctx} characters (${m.params.reduce((s, p) => s + p.d.length, 0).toLocaleString()} parameters). Its only job is <b>next-character prediction</b>. ` +
+      (m.step ? `It has trained for ${m.step} steps. ` : `Right now its weights are random, so its guesses are noise. Press <b>▶ Train</b> (left) and watch the loss drop. `) +
+      `Then press <b>Play</b> or <b>Step</b> to watch it write: read the context, attend backward, score every character, sample one, append, slide the window. ` +
+      `Toggle <b>Compare</b> to see how this differs from Scene 3.` };
+  }
+}
+// #endregion SCENE BUILDERS
+
+// #region UI & MAIN LOOP ======================================================
+const UI = {
+  syncButtons() {
+    $('play').textContent = Timeline.playing ? '❚❚ Pause' : '▶ Play';
+    $('turbo').classList.toggle('on', Timeline.turbo);
+  },
+};
+Timeline.discard = function () {
+  const s = this.scene; if (!s) return;
+  s.cur = null; s.queue = []; s.stepDone = false; s.pulses.clear(); this.stepping = false;
+};
+
+const SCENES = [new XORScene(), new DeepScene(), new TransformerScene(), new GPTScene()];
+const [S1, S2, S3, S4] = SCENES;
+let active = null;
+
+function switchScene(i, instant = false) {
+  const next = SCENES[i]; if (!next || next === active) return;
+  const prev = active;
+  if (prev) { Timeline.pause(); if (Timeline.turbo) Timeline.setTurbo(false); prev.visibleNow = false; prev.onLeave(); }
+  Tooltip.hide();
+  active = next; Timeline.setScene(next);
+  next.group.visible = true; next.visibleNow = true;
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', +b.dataset.s === i));
+  document.querySelectorAll('.ctl').forEach((el, k) => el.classList.toggle('on', k === i));
+  document.querySelectorAll('.wid').forEach((el, k) => el.classList.toggle('on', k === i));
+  const v = next.view();
+  if (instant) { camera.position.copy(v.target.clone().add(v.pos.clone().sub(v.target).multiplyScalar(Rig.fit()))); controls.target.copy(v.target); }
+  else Rig.fly(v.pos, v.target, 2.0, 0.12, () => { SCENES.forEach(s => { if (s !== active) s.group.visible = false; }); });
+  if (instant) SCENES.forEach(s => { if (s !== active) s.group.visible = false; });
+  next.onEnter(); next.updateStats && next.updateStats();
+  // resume a paused mid-step phase text, or show the idle text
+  if (next.cur) Timeline.showPhase(next.cur); else Timeline.showIdle();
+}
+
+// ---------- bottom controls ----------
+$('play').onclick = () => Timeline.toggle();
+$('step').onclick = () => Timeline.step();
+$('reset').onclick = () => doReset();
+$('turbo').onclick = () => { Timeline.setTurbo(!Timeline.turbo); if (Timeline.turbo && !Timeline.playing) Timeline.play(); if (!Timeline.turbo) Timeline.showIdle(); };
+const speedEl = $('speed');
+speedEl.oninput = () => { Timeline.speed = Math.pow(2, +speedEl.value); $('speed-v').textContent = Timeline.speed.toFixed(Timeline.speed < 1 ? 2 : 1) + '×'; };
+function doReset() {
+  Timeline.pause(); if (Timeline.turbo) Timeline.setTurbo(false); Timeline.discard();
+  active.reset(); Timeline.showIdle();
+}
+document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => switchScene(+b.dataset.s));
+// Buttons/sliders shouldn't keep keyboard focus (Space/arrow shortcuts).
+document.querySelectorAll('button, input[type=range], input[type=checkbox], select').forEach(el => el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'pointerup', () => setTimeout(() => el.blur(), 0)));
+addEventListener('keydown', e => {
+  if (e.target.matches('input[type=text], textarea, select')) return;
+  if (e.code === 'Space') { e.preventDefault(); Timeline.toggle(); }
+  else if (e.key === 'ArrowRight') { e.preventDefault(); Timeline.step(); }
+  else if (e.key === 'r' || e.key === 'R') { if (!e.metaKey && !e.ctrlKey) doReset(); }
+  else if (['1', '2', '3', '4'].includes(e.key)) switchScene(+e.key - 1);
+});
+$('tgl-left').onclick = () => { $('left').classList.toggle('hidden'); document.body.classList.toggle('noleft', $('left').classList.contains('hidden')); updateViewOffset(); };
+$('tgl-right').onclick = () => { $('right').classList.toggle('hidden'); updateViewOffset(); };
+
+// ---------- Scene 1 controls ----------
+const rebuildIfActive = (sc, fn) => { if (Timeline.scene === sc) { Timeline.pause(); Timeline.discard(); } fn(); if (Timeline.scene === sc) Timeline.showIdle(); };
+$('s1-lr').oninput = e => { S1.lr = Math.pow(10, +e.target.value); $('s1-lr-v').textContent = S1.lr.toFixed(2); };
+$('s1-h').oninput = e => { $('s1-h-v').textContent = e.target.value; };
+$('s1-h').onchange = e => rebuildIfActive(S1, () => { S1.H = +e.target.value; S1.rebuild(); });
+$('s1-act').onchange = e => rebuildIfActive(S1, () => { S1.act = e.target.value; S1.rebuild(); });
+// ---------- Scene 2 controls ----------
+const setS2lr = v => { S2.lr = v; $('s2-lr').value = Math.log10(v); $('s2-lr-v').textContent = v.toFixed(3); };
+$('s2-lr').oninput = e => setS2lr(Math.pow(10, +e.target.value));
+$('s2-data').onchange = e => rebuildIfActive(S2, () => { S2.kind = e.target.value; S2.setData(); S2.rebuild(); });
+$('s2-act').onchange = e => rebuildIfActive(S2, () => { S2.act = e.target.value; S2.rebuild(); });
+$('s2-depth').oninput = e => { $('s2-depth-v').textContent = e.target.value; };
+$('s2-depth').onchange = e => rebuildIfActive(S2, () => { S2.depth = +e.target.value; S2.rebuild(); });
+$('s2-opt').onchange = e => { S2.opt = e.target.value; setS2lr(S2.opt === 'adam' ? 0.02 : 0.5); };
+$('s2-grad').onchange = e => { S2.showGrad = e.target.checked; S2.updateStats(); };
+$('s2-layers').onchange = e => {
+  S2.layerView = e.target.checked; S2.lvGroup.visible = S2.layerView; if (S2.layerView) S2.updateLayerView();
+  if (active === S2) { const v = S2.layerView ? { pos: S2.w(V3(0, 6.5, 22)), target: S2.w(V3(0, 2.4, 0)) } : S2.view(); Rig.fly(v.pos, v.target, 1.2, 0.05); }
+};
+// ---------- Scene 3 controls ----------
+const parseDigits = s => (s.match(/\d/g) || []).map(Number);
+$('s3-run').onclick = () => {
+  const d = parseDigits($('s3-input').value);
+  if (d.length !== SEQ_LEN) { $('s3-result').innerHTML = `<span style="color:#ff8a9a">Please type exactly ${SEQ_LEN} digits (0–9). The model was trained on length-${SEQ_LEN} sequences.</span>`; return; }
+  $('s3-input').value = d.join(' '); S3.setInput(d);
+  if (S3.trained) Timeline.play();
+};
+$('s3-input').addEventListener('keydown', e => { if (e.key === 'Enter') $('s3-run').click(); });
+$('s3-rand').onclick = () => { const d = S3.src.map(() => Math.floor(Math.random() * 10)); $('s3-input').value = d.join(' '); S3.setInput(d); };
+$('s3-over').onclick = () => S3.focusOverview();
+$('s3-follow').onchange = e => { S3.follow = e.target.checked; };
+// ---------- Scene 4 controls ----------
+$('s4-train').onclick = () => S4.setTraining(!S4.training);
+$('s4-reinit').onclick = () => { if (Timeline.scene === S4) { Timeline.pause(); Timeline.discard(); } S4.reinit(); if (Timeline.scene === S4) Timeline.showIdle(); };
+$('s4-temp').oninput = e => { S4.setTemp(+e.target.value); $('s4-temp-v').textContent = (+e.target.value).toFixed(2); };
+$('s4-prompt').addEventListener('change', e => S4.setPrompt(e.target.value));
+$('s4-prompt').addEventListener('keydown', e => { if (e.key === 'Enter') { S4.setPrompt(e.target.value); e.target.value = S4.prompt; } });
+$('s4-layer').onchange = e => {
+  S4.layerSel = +e.target.value;
+  S4.sheet.titleLbl.el.textContent = `Hidden state after block ${S4.layerSel + 1} (one column per character)`;
+  S4.grids.forEach((g, h) => g.title.el.textContent = `Block ${S4.layerSel + 1} · head ${h + 1} attention (causal)`);
+  if (!Timeline.running) S4.refreshVisual();
+};
+$('s4-compare').onchange = e => S4.setCompare(e.target.checked);
+
+// ---------- hover & click picking ----------
+const raycaster = new THREE.Raycaster(), mouse = new THREE.Vector2();
+let mouseIn = false, needPick = false, hovered = null, mxy = [0, 0], downAt = null;
+canvas.addEventListener('pointermove', e => { mouse.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); mxy = [e.clientX, e.clientY]; needPick = true; mouseIn = true; });
+canvas.addEventListener('pointerleave', () => { mouseIn = false; hovered = null; Tooltip.hide(); });
+canvas.addEventListener('pointerdown', e => { downAt = [e.clientX, e.clientY]; });
+canvas.addEventListener('pointerup', e => {
+  if (!downAt) return; const moved = Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]); downAt = null;
+  if (moved > 5) return;
+  pick();
+  if (hovered && hovered.h.onClick) hovered.h.onClick(hovered.id, hovered.hit); else active.onBackgroundClick();
+  pick();
+});
+const visibleChain = o => { while (o) { if (!o.visible) return false; o = o.parent; } return true; };
+function pick() {
+  if (!active || Rig.anim) return;
+  raycaster.setFromCamera(mouse, camera);
+  const hits = raycaster.intersectObjects(active.pickables, false);
+  for (const h of hits) {
+    if (!visibleChain(h.object)) continue;
+    const hd = h.object.userData.handler, info = hd.info(h.instanceId, h);
+    if (info) { hovered = { h: hd, id: h.instanceId, hit: h }; Tooltip.show(info, mxy[0], mxy[1]); canvas.style.cursor = hd.onClick ? 'pointer' : 'crosshair'; return; }
+  }
+  hovered = null; Tooltip.hide(); canvas.style.cursor = '';
+}
+
+// ---------- resize ----------
+// Shift the projection so the 3D content is centred in the free space between the side panels.
+function updateViewOffset() {
+  const W = innerWidth, H = innerHeight, lp = $('left'), rp = $('right');
+  const L = lp.classList.contains('hidden') ? 0 : 10 + lp.offsetWidth, R = rp.classList.contains('hidden') ? W : W - 10 - rp.offsetWidth;
+  const shift = (L + R) / 2 - W / 2;
+  camera.setViewOffset(W, H, -shift, 0, W, H);
+}
+function onResize() {
+  camera.aspect = innerWidth / innerHeight; updateViewOffset(); camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight);
+  active && active.updateStats && active.updateStats();
+}
+addEventListener('resize', onResize);
+
+// ---------- main loop ----------
+const clock = new THREE.Clock(); let frame = 0;
+function loop() {
+  requestAnimationFrame(loop);
+  const dt = Math.min(0.05, clock.getDelta()); frame++;
+  Rig.update(dt);
+  controls.enabled = !Rig.anim; if (!Rig.anim) controls.update();
+  S3.background(active === S3);           // Scene 3 trains on page load, in time slices
+  S4.background(active === S4);           // Scene 4 trains when you press Train
+  Timeline.update(dt);
+  for (const s of SCENES) if (s.visibleNow) s.tick(dt);
+  if (mouseIn && (needPick || frame % 12 === 0)) { pick(); needPick = false; }
+  composer.render();
+  Labels.update();
+  if (frame % 10 === 0) $('status').textContent = active.status();
+}
+// Narrow screens: start with the side panels collapsed (toggle with ☰ / ⓘ).
+if (innerWidth < 1000) { $('left').classList.add('hidden'); document.body.classList.add('noleft'); }
+if (innerWidth < 700) $('right').classList.add('hidden');
+updateViewOffset();
+switchScene(0, true);
+loop();
+$('loading').classList.add('gone');
+// Handy for debugging in the console: __app.frame() finishes any camera flight and renders once.
+window.__app = { SCENES, Timeline, switchScene, Rig, camera, raycaster, mouse, THREE, pick: () => pick(), frames: () => frame, frame: () => { Rig.update(100); controls.update(); composer.render(); Labels.update(); } };
+// #endregion UI & MAIN LOOP
+</script>
+<script>
+// If the module above fails (e.g. the CDN is unreachable), say so instead of a blank page.
+window.addEventListener('error', e => { const el = document.getElementById('err'); if (el && !document.getElementById('loading').classList.contains('gone')) el.textContent = 'Error: ' + e.message; });
+setTimeout(() => { const l = document.getElementById('loading'); if (!l.classList.contains('gone')) document.getElementById('err').textContent = 'Still loading… This page needs internet access to fetch Three.js from cdn.jsdelivr.net.'; }, 8000);
+</script>
+</body>
+</html>
